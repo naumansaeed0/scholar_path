@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "485149609532",
+    "project_id": "scholar-path-50146",
+    "storage_bucket": "scholar-path-50146.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:485149609532:android:dfce8a044a12fce5947d39",
+        "android_client_info": {
+          "package_name": "com.example.scholar_path"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCCzeyepITmMX5cMMQpuSHHY_uM9pmXDts"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
