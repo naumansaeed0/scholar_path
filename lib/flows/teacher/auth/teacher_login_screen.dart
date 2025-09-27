@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:scholar_path/core/app_colors.dart';
 import 'package:scholar_path/core/app_constants.dart';
 import 'package:scholar_path/core/routes/app_router.dart';
-// import 'package:scholar_path/services/teacher_service.dart';
+import 'package:scholar_path/services/auth_service.dart';
 
 @RoutePage()
 class TeacherLoginScreen extends StatefulWidget {
@@ -17,6 +17,8 @@ class _TeacherLoginScreenState extends State<TeacherLoginScreen> {
   final _emailController = TextEditingController();
   final _passwordController = TextEditingController();
   final _formKey = GlobalKey<FormState>();
+  final AuthService _authService = AuthService();
+
   bool _isLoading = false;
   bool _showPassword = false;
 
@@ -32,24 +34,17 @@ class _TeacherLoginScreenState extends State<TeacherLoginScreen> {
     setState(() => _isLoading = true);
 
     try {
-      // TODO: Replace with Firebase Auth + TeacherService
-      // final teacher = await TeacherService().login(
-      //   _emailController.text.trim(),
-      //   _passwordController.text.trim(),
-      // );
-      //
-      // if (teacher != null) {
-      //   context.router.replace(const TeacherDashboardRoute());
-      // } else {
-      //   ScaffoldMessenger.of(context).showSnackBar(
-      //     const SnackBar(content: Text('Invalid credentials')),
-      //   );
-      // }
+      final user = await _authService.signInTeacher(
+        _emailController.text.trim(),
+        _passwordController.text.trim(),
+      );
 
-      // Simulate login
-      await Future.delayed(const Duration(seconds: 2));
-      if (mounted) {
+      if (user != null && mounted) {
         context.router.replace(const TeacherDashboardRoute());
+      } else {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Invalid teacher credentials')),
+        );
       }
     } catch (e) {
       if (mounted) {
@@ -58,9 +53,24 @@ class _TeacherLoginScreenState extends State<TeacherLoginScreen> {
         );
       }
     } finally {
-      if (mounted) {
-        setState(() => _isLoading = false);
-      }
+      if (mounted) setState(() => _isLoading = false);
+    }
+  }
+
+  Future<void> _sendPasswordResetEmail() async {
+    final email = _emailController.text.trim();
+    if (email.isEmpty || !email.contains('@')) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Enter a valid email to reset password')),
+      );
+      return;
+    }
+
+    await _authService.sendPasswordResetEmail(email: email);
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Password reset email sent')),
+      );
     }
   }
 
@@ -79,7 +89,7 @@ class _TeacherLoginScreenState extends State<TeacherLoginScreen> {
             children: [
               const SizedBox(height: 50),
               const Text(
-                'Welcome Back',
+                'Teacher Login',
                 textAlign: TextAlign.center,
                 style: TextStyle(
                   fontSize: 32,
@@ -91,14 +101,11 @@ class _TeacherLoginScreenState extends State<TeacherLoginScreen> {
               Text(
                 'Sign in to your teacher account',
                 textAlign: TextAlign.center,
-                style: TextStyle(
-                  fontSize: 16,
-                  color: Colors.grey[600],
-                ),
+                style: TextStyle(fontSize: 16, color: Colors.grey[600]),
               ),
               const SizedBox(height: 48),
 
-              // Form
+              // ---------------- FORM ----------------
               Form(
                 key: _formKey,
                 child: Column(
@@ -111,12 +118,8 @@ class _TeacherLoginScreenState extends State<TeacherLoginScreen> {
                         icon: Icons.email_rounded,
                       ),
                       validator: (v) {
-                        if (v == null || v.isEmpty) {
-                          return 'Email is required.';
-                        }
-                        if (!v.contains('@')) {
-                          return 'Enter a valid email.';
-                        }
+                        if (v == null || v.isEmpty) return 'Email is required';
+                        if (!v.contains('@')) return 'Enter a valid email';
                         return null;
                       },
                     ),
@@ -134,20 +137,13 @@ class _TeacherLoginScreenState extends State<TeacherLoginScreen> {
                                 : Icons.visibility_off_rounded,
                             color: Colors.grey,
                           ),
-                          onPressed: () {
-                            setState(() {
-                              _showPassword = !_showPassword;
-                            });
-                          },
+                          onPressed: () =>
+                              setState(() => _showPassword = !_showPassword),
                         ),
                       ),
                       validator: (v) {
-                        if (v == null || v.isEmpty) {
-                          return 'Password is required.';
-                        }
-                        if (v.length < 6) {
-                          return 'Password must be at least 6 characters.';
-                        }
+                        if (v == null || v.isEmpty) return 'Password is required';
+                        if (v.length < 6) return 'Password must be at least 6 characters';
                         return null;
                       },
                     ),
@@ -155,9 +151,11 @@ class _TeacherLoginScreenState extends State<TeacherLoginScreen> {
                 ),
               ),
 
-              const SizedBox(height: 48),
+              const SizedBox(height: 12),
 
-              // Login button
+              const SizedBox(height: 24),
+
+              // ---------------- LOGIN BUTTON ----------------
               ElevatedButton(
                 onPressed: _isLoading ? null : _login,
                 style: ElevatedButton.styleFrom(
@@ -185,6 +183,45 @@ class _TeacherLoginScreenState extends State<TeacherLoginScreen> {
                     color: Colors.white,
                   ),
                 ),
+              ),
+              const SizedBox(height: 12),
+
+              // ---------------- NOT A TEACHER & FORGOT PASSWORD ----------------
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  TextButton.icon(
+                    onPressed: () {
+                      context.router.pop();
+                    },
+                    icon: const Icon(Icons.arrow_back, size: 16),
+                    label: const Text(
+                      'Not a teacher?',
+                      style: TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w500,
+                      ),
+                    ),
+                    style: TextButton.styleFrom(
+                      foregroundColor: AppColors.error,
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 4,
+                      ),
+                    ),
+                  ),
+                  TextButton(
+                    onPressed: _sendPasswordResetEmail,
+                    child: const Text(
+                      'Forgot Password?',
+                      style: TextStyle(
+                        fontSize: 14,
+                        color: AppColors.primary,
+                        fontWeight: FontWeight.w500,
+                      ),
+                    ),
+                  ),
+                ],
               ),
             ],
           ),

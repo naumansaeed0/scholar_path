@@ -27,8 +27,8 @@ class StudentListTeacherScreen extends StatelessWidget {
           ),
         ],
       ),
-      body: StreamBuilder<List<Student>>(
-        stream: studentService.getAllStudents(),
+      body: FutureBuilder<List<Student>>(
+        future: studentService.getAllStudents(),
         builder: (context, snapshot) {
           if (snapshot.hasError) {
             return const Center(child: Text("Something went wrong."));
@@ -61,7 +61,10 @@ class StudentListTeacherScreen extends StatelessWidget {
                     AddStudentRoute(studentId: student.id),
                   );
                 },
-                onDelete: () => studentService.deleteStudent(student.id),
+                onDelete: () async {
+                  await studentService.deleteStudent(student.id);
+                  (context as Element).markNeedsBuild();
+                },
               );
             },
           );

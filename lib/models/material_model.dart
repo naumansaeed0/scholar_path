@@ -1,77 +1,77 @@
+// models/material_model.dart
 import 'package:cloud_firestore/cloud_firestore.dart';
 
 class MaterialModel {
   final String id;
   final String title;
   final String description;
-  final String uploadedByUserId;
-  final String uploaderRole; // 'student' | 'teacher'
-  final String? approvedByUserId;
-  final String? approvedByUserName;
-  final String status; // pending | approved | published
-  final bool isInLibrary;
-  final String fileUrl;
-  final List<String> tags;
-  final double? averageRating;
-  final int ratingCount;
+  final String? fileUrl;
+  final String uploadedByUserId; // uploader (teacher/admin/student)
+  final String uploaderRole; // "teacher" | "admin" | "student"
   final DateTime createdAt;
+  final bool archived;
+  final bool isApproved; // 🔹 NEW FIELD
 
   MaterialModel({
     required this.id,
     required this.title,
     required this.description,
+    this.fileUrl,
     required this.uploadedByUserId,
     required this.uploaderRole,
-    this.approvedByUserId,
-    this.approvedByUserName,
-    this.status = 'pending',
-    this.isInLibrary = false,
-    required this.fileUrl,
-    this.tags = const [],
-    this.averageRating,
-    this.ratingCount = 0,
     required this.createdAt,
+    this.archived = false,
+    this.isApproved = false, // 🔹 NEW FIELD
   });
-
-  factory MaterialModel.fromFirestore(DocumentSnapshot doc) {
-    final data = doc.data() as Map<String, dynamic>? ?? {};
-    return MaterialModel.fromMap(data, doc.id);
-  }
 
   factory MaterialModel.fromMap(Map<String, dynamic> map, String id) {
     return MaterialModel(
       id: id,
       title: map['title'] ?? '',
       description: map['description'] ?? '',
-      uploadedByUserId: map['uploadedByUserId'] ?? map['uploadedBy'] ?? '',
-      uploaderRole: map['uploaderRole'] ?? map['uploader'] ?? 'student',
-      approvedByUserId: map['approvedByUserId'],
-      approvedByUserName: map['approvedByUserName'],
-      status: map['status'] ?? 'pending',
-      isInLibrary: map['isInLibrary'] ?? false,
-      fileUrl: map['fileUrl'] ?? map['downloadUrl'] ?? '',
-      tags: List<String>.from(map['tags'] ?? []),
-      averageRating: map['averageRating'] != null ? (map['averageRating'] as num).toDouble() : null,
-      ratingCount: map['ratingCount'] is int ? map['ratingCount'] as int : (map['ratingCount'] == null ? 0 : int.tryParse(map['ratingCount'].toString()) ?? 0),
-      createdAt: map['createdAt'] is Timestamp
-          ? (map['createdAt'] as Timestamp).toDate()
-          : DateTime.tryParse(map['createdAt'] ?? '') ?? DateTime.now(),
+      fileUrl: map['fileUrl'],
+      uploadedByUserId: map['uploadedByUserId'] ?? '',
+      uploaderRole: map['uploaderRole'] ?? 'teacher',
+      createdAt: (map['createdAt'] as Timestamp?)?.toDate() ?? DateTime.now(),
+      archived: map['archived'] ?? false,
+      isApproved: map['isApproved'] ?? false, // 🔹 NEW FIELD
     );
   }
 
-  Map<String, dynamic> toMap() => {
-    'title': title,
-    'description': description,
-    'uploadedByUserId': uploadedByUserId,
-    'uploaderRole': uploaderRole,
-    'approvedByUserId': approvedByUserId,
-    'approvedByUserName': approvedByUserName,
-    'status': status,
-    'isInLibrary': isInLibrary,
-    'fileUrl': fileUrl,
-    'tags': tags,
-    'averageRating': averageRating,
-    'ratingCount': ratingCount,
-    'createdAt': createdAt.toIso8601String(),
-  };
+  Map<String, dynamic> toMap() {
+    return {
+      'title': title,
+      'description': description,
+      'fileUrl': fileUrl,
+      'uploadedByUserId': uploadedByUserId,
+      'uploaderRole': uploaderRole,
+      'createdAt': createdAt,
+      'archived': archived,
+      'isApproved': isApproved, // 🔹 NEW FIELD
+    };
+  }
+
+  MaterialModel copyWith({
+    String? id,
+    String? title,
+    String? description,
+    String? fileUrl,
+    String? uploadedByUserId,
+    String? uploaderRole,
+    DateTime? createdAt,
+    bool? archived,
+    bool? isApproved, // 🔹 NEW FIELD
+  }) {
+    return MaterialModel(
+      id: id ?? this.id,
+      title: title ?? this.title,
+      description: description ?? this.description,
+      fileUrl: fileUrl ?? this.fileUrl,
+      uploadedByUserId: uploadedByUserId ?? this.uploadedByUserId,
+      uploaderRole: uploaderRole ?? this.uploaderRole,
+      createdAt: createdAt ?? this.createdAt,
+      archived: archived ?? this.archived,
+      isApproved: isApproved ?? this.isApproved, // 🔹 NEW FIELD
+    );
+  }
 }

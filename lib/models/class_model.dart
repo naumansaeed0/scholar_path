@@ -1,47 +1,77 @@
+// models/class_model.dart
 import 'package:cloud_firestore/cloud_firestore.dart';
 
 class ClassModel {
   final String id;
   final String name;
   final String semesterId;
-  final String semesterName;
   final String teacherId;
   final List<String> studentIds;
+  final List<String> materialIds;
   final List<String> quizIds;
+  final DateTime createdAt;
+  final bool archived;
 
   ClassModel({
     required this.id,
     required this.name,
     required this.semesterId,
-    required this.semesterName,
     required this.teacherId,
-    this.studentIds = const [],
-    this.quizIds = const [],
+    required this.studentIds,
+    required this.materialIds,
+    required this.quizIds,
+    required this.createdAt,
+    this.archived = false,
   });
-
-  factory ClassModel.fromFirestore(DocumentSnapshot doc) {
-    final data = doc.data() as Map<String, dynamic>? ?? {};
-    return ClassModel.fromMap(data, doc.id);
-  }
 
   factory ClassModel.fromMap(Map<String, dynamic> map, String id) {
     return ClassModel(
       id: id,
       name: map['name'] ?? '',
       semesterId: map['semesterId'] ?? '',
-      semesterName: map['semesterName'] ?? '',
       teacherId: map['teacherId'] ?? '',
       studentIds: List<String>.from(map['studentIds'] ?? []),
+      materialIds: List<String>.from(map['materialIds'] ?? []),
       quizIds: List<String>.from(map['quizIds'] ?? []),
+      createdAt: (map['createdAt'] as Timestamp?)?.toDate() ?? DateTime.now(),
+      archived: map['archived'] ?? false,
     );
   }
 
-  Map<String, dynamic> toMap() => {
-    'name': name,
-    'semesterId': semesterId,
-    'semesterName': semesterName,
-    'teacherId': teacherId,
-    'studentIds': studentIds,
-    'quizIds': quizIds,
-  };
+  Map<String, dynamic> toMap() {
+    return {
+      'name': name,
+      'semesterId': semesterId,
+      'teacherId': teacherId,
+      'studentIds': studentIds,
+      'materialIds': materialIds,
+      'quizIds': quizIds,
+      'createdAt': createdAt,
+      'archived': archived,
+    };
+  }
+
+  ClassModel copyWith({
+    String? id,
+    String? name,
+    String? semesterId,
+    String? teacherId,
+    List<String>? studentIds,
+    List<String>? materialIds,
+    List<String>? quizIds,
+    DateTime? createdAt,
+    bool? archived,
+  }) {
+    return ClassModel(
+      id: id ?? this.id,
+      name: name ?? this.name,
+      semesterId: semesterId ?? this.semesterId,
+      teacherId: teacherId ?? this.teacherId,
+      studentIds: studentIds ?? this.studentIds,
+      materialIds: materialIds ?? this.materialIds,
+      quizIds: quizIds ?? this.quizIds,
+      createdAt: createdAt ?? this.createdAt,
+      archived: archived ?? this.archived,
+    );
+  }
 }

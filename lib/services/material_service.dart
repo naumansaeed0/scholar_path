@@ -1,31 +1,68 @@
-import 'package:scholar_path/models/material_model.dart';
-import 'package:scholar_path/repositories/material_repository.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
+import '../models/material_model.dart';
+import '../repositories/material_repository.dart';
 
 class MaterialService {
-  final MaterialRepository _repo = MaterialRepository();
+  final MaterialRepository _materialRepository = MaterialRepository();
+  final CollectionReference _materialsCollection = FirebaseFirestore.instance.collection('materials');
 
-  Future<void> addMaterial(MaterialModel material) async =>
-      _repo.addMaterial(material); // material.fileUrl already has Google Drive URL
+  Future<void> addMaterial(MaterialModel material) async {
+    await _materialRepository.addMaterial(material);
+  }
 
-  Future<MaterialModel?> getMaterial(String id) async =>
-      _repo.getMaterialById(id);
+  Future<MaterialModel?> getMaterial(String id) async {
+    return await _materialRepository.getMaterialById(id);
+  }
 
-  Stream<List<MaterialModel>> getAllMaterials() => _repo.getAllMaterials();
+  Future<List<MaterialModel>> getAllMaterials() async {
+    return await _materialRepository.getAllMaterials();
+  }
 
-  Stream<List<MaterialModel>> getMaterialsByStudent(String studentId) =>
-      _repo.getMaterialsByStudent(studentId);
+  Future<void> updateMaterial(MaterialModel material) async {
+    await _materialRepository.updateMaterial(material);
+  }
 
-  Future<void> updateMaterial(String id, Map<String, dynamic> data) async =>
-      _repo.updateMaterial(id, data);
+  Future<void> deleteMaterial(String id) async {
+    await _materialRepository.deleteMaterial(id);
+  }
 
-  Future<void> deleteMaterial(String id) async => _repo.deleteMaterial(id);
+  // 🔹 Approve material (sets isApproved to true)
+  Future<void> approveMaterial(String id) async {
+    final material = await _materialRepository.getMaterialById(id);
+    if (material != null) {
+      final updatedMaterial = material.copyWith(isApproved: true);
+      await _materialRepository.updateMaterial(updatedMaterial);
+    }
+  }
 
-  // 🔹 NEW for LibraryScreen
-  Stream<List<MaterialModel>> getPendingMaterialsStream() =>
-      _repo.getPendingMaterialsStream();
+  // 🔹 Extra methods matching repo (important for idea/plan)
+  Future<List<MaterialModel>> getMaterialsByStudent(String studentId) async {
+    return await _materialRepository.getMaterialsByStudent(studentId);
+  }
 
-  Stream<List<MaterialModel>> getPublishedMaterialsStream() =>
-      _repo.getPublishedMaterialsStream();
+  Future<List<MaterialModel>> getMaterialsByClass(String classId) async {
+    return await _materialRepository.getMaterialsByClass(classId);
+  }
 
-  Future<void> approveMaterial(String id) => _repo.approveMaterial(id);
+  // Stream methods for real-time updates
+
+  /// Stream a single material by ID
+  Stream<DocumentSnapshot> getMaterialStream(String id) {
+    return _materialsCollection.doc(id).snapshots();
+  }
+
+  /// Stream all materials
+  Stream<QuerySnapshot> getAllMaterialsStream() {
+    return _materialsCollection.snapshots();
+  }
+
+  /// Stream materials by student
+  Stream<QuerySnapshot> getMaterialsByStudentStream(String studentId) {
+    return _materialsCollection.where('uploadedByUserId', isEqualTo: studentId).snapshots();
+  }
+
+  /// Stream materials by class
+  Stream<QuerySnapshot> getMaterialsByClassStream(String classId) {
+    return _materialsCollection.where('classId', isEqualTo: classId).snapshots();
+  }
 }

@@ -1,194 +1,231 @@
-// import 'package:auto_route/auto_route.dart';
-// import 'package:firebase_auth/firebase_auth.dart';
-// import 'package:flutter/material.dart';
-// import 'package:scholar_path/core/app_colors.dart';
-// import 'package:scholar_path/core/routes/app_router.dart';
-// import 'package:scholar_path/core/validators.dart';
-// import 'package:scholar_path/services/auth_service.dart';
-// import 'package:scholar_path/widgets/custom_button.dart';
-// import 'package:scholar_path/widgets/custom_text_field.dart';
-//
-// @RoutePage()
-// class LoginScreen extends StatefulWidget {
-//   const LoginScreen({super.key});
-//
-//   @override
-//   State<LoginScreen> createState() => _LoginScreenState();
-// }
-//
-// class _LoginScreenState extends State<LoginScreen> {
-//   final _formKey = GlobalKey<FormState>();
-//   final emailController = TextEditingController();
-//   final passwordController = TextEditingController();
-//   bool _isLoading = false;
-//   final AuthService _authService = AuthService();
-//
-//   @override
-//   void dispose() {
-//     emailController.dispose();
-//     passwordController.dispose();
-//     super.dispose();
-//   }
-//
-//   void _handleLogin() async {
-//     if (_formKey.currentState!.validate()) {
-//       setState(() {
-//         _isLoading = true;
-//       });
-//
-//       try {
-//         final User? user = await _authService.signIn(
-//           emailController.text.trim(),
-//           passwordController.text.trim(),
-//         );
-//
-//         if (mounted) {
-//           if (user != null) {
-//             context.router.replaceAll([const DashboardRoute()]);
-//           } else {
-//             ScaffoldMessenger.of(context).showSnackBar(
-//               const SnackBar(content: Text('Login failed. Please try again.')),
-//             );
-//           }
-//         }
-//       } on FirebaseAuthException catch (e) {
-//         if (mounted) {
-//           String errorMessage = 'Login failed. ';
-//           if (e.code == 'user-not-found') {
-//             errorMessage += 'No user found for that email.';
-//           } else if (e.code == 'wrong-password') {
-//             errorMessage += 'Wrong password provided for that user.';
-//           } else if (e.code == 'invalid-email') {
-//             errorMessage += 'The email address is not valid.';
-//           } else {
-//             errorMessage += e.message ?? 'An unknown error occurred.';
-//           }
-//           ScaffoldMessenger.of(context).showSnackBar(
-//             SnackBar(content: Text(errorMessage)),
-//           );
-//         }
-//       } catch (e) {
-//         if (mounted) {
-//           ScaffoldMessenger.of(context).showSnackBar(
-//             SnackBar(content: Text('Login failed: ${e.toString()}')),
-//           );
-//         }
-//       } finally {
-//         if (mounted) {
-//           setState(() {
-//             _isLoading = false;
-//           });
-//         }
-//       }
-//     }
-//   }
-//
-//   @override
-//   Widget build(BuildContext context) {
-//     return Scaffold(
-//       appBar: AppBar(
-//         title:
-//         const Text('Login', style: TextStyle(fontWeight: FontWeight.bold)),
-//         centerTitle: true,
-//       ),
-//       body: GestureDetector(
-//         onTap: () {
-//           FocusScope.of(context).unfocus();
-//         },
-//         child: SingleChildScrollView(
-//           padding: const EdgeInsets.all(24),
-//           child: Form(
-//             key: _formKey,
-//             child: Column(
-//               crossAxisAlignment: CrossAxisAlignment.stretch,
-//               children: [
-//                 Image.asset(
-//                   'assets/images/scholar_path_logo.png',
-//                   height: 120,
-//                   fit: BoxFit.contain,
-//                 ),
-//                 const SizedBox(height: 32),
-//                 const Text(
-//                   'Welcome Back to ScholarPath!',
-//                   style: TextStyle(
-//                     fontSize: 26,
-//                     color: AppColors.textPrimary,
-//                     fontWeight: FontWeight.w800,
-//                   ),
-//                   textAlign: TextAlign.center,
-//                 ),
-//                 const Text(
-//                   'Your journey to success continues here.',
-//                   style: TextStyle(
-//                     fontSize: 16,
-//                     color: Colors.grey,
-//                   ),
-//                   textAlign: TextAlign.center,
-//                 ),
-//                 const SizedBox(height: 40),
-//                 CustomTextField(
-//                   controller: emailController,
-//                   keyboardType: TextInputType.emailAddress,
-//                   validator: Validators.validateEmail,
-//                   label: 'Email Address',
-//                   hint: 'Enter your email',
-//                   textInputAction: TextInputAction.next,
-//                 ),
-//                 const SizedBox(height: 20),
-//                 CustomTextField(
-//                   controller: passwordController,
-//                   obscureText: true,
-//                   validator: Validators.validatePassword,
-//                   label: 'Password',
-//                   hint: 'Enter your password',
-//                   textInputAction: TextInputAction.done,
-//                 ),
-//                 const SizedBox(height: 12),
-//                 Align(
-//                   alignment: Alignment.centerRight,
-//                   child: TextButton(
-//                     onPressed: () {
-//                       context.router.push(const ResetPasswordRoute());
-//                     },
-//                     child: const Text(
-//                       'Forgot Password?',
-//                       style: TextStyle(fontSize: 14),
-//                     ),
-//                   ),
-//                 ),
-//
-//                 const SizedBox(height: 32),
-//                 CustomButton(
-//                   text: _isLoading ? 'Logging In...' : 'Login',
-//                   onPressed: _isLoading ? null : _handleLogin,
-//                 ),
-//                 const SizedBox(height: 20),
-//                 Row(
-//                   mainAxisAlignment: MainAxisAlignment.center,
-//                   children: [
-//                     const Text(
-//                       "Don't have an account?",
-//                       style: TextStyle(fontSize: 15),
-//                     ),
-//                     TextButton(
-//                       onPressed: () {
-//                         context.router.push(const SignupRoute());
-//                       },
-//                       child: const Text(
-//                         'Sign Up',
-//                         style: TextStyle(
-//                           fontWeight: FontWeight.bold,
-//                           fontSize: 15,
-//                         ),
-//                       ),
-//                     ),
-//                   ],
-//                 ),
-//               ],
-//             ),
-//           ),
-//         ),
-//       ),
-//     );
-//   }
-// }
+import 'package:auto_route/auto_route.dart';
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:flutter/material.dart';
+import 'package:scholar_path/core/app_colors.dart';
+import 'package:scholar_path/core/app_constants.dart';
+import 'package:scholar_path/core/firebase_error_handler.dart';
+import 'package:scholar_path/core/routes/app_router.dart';
+import 'package:scholar_path/services/auth_service.dart';
+
+@RoutePage()
+class StudentLoginScreen extends StatefulWidget {
+  const StudentLoginScreen({super.key});
+
+  @override
+  State<StudentLoginScreen> createState() => _StudentLoginScreenState();
+}
+
+class _StudentLoginScreenState extends State<StudentLoginScreen> {
+  final _emailController = TextEditingController();
+  final _passwordController = TextEditingController();
+  final _formKey = GlobalKey<FormState>();
+  final AuthService _authService = AuthService();
+
+  bool _isLoading = false;
+  bool _showPassword = false;
+
+  @override
+  void dispose() {
+    _emailController.dispose();
+    _passwordController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _login() async {
+    if (!_formKey.currentState!.validate()) return;
+    setState(() => _isLoading = true);
+
+    try {
+      final user = await _authService.signInStudent(
+        _emailController.text.trim(),
+        _passwordController.text.trim(),
+      );
+
+      if (user != null && mounted) {
+        context.router.replace(const DashboardRoute());
+      } else {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Invalid credentials')),
+        );
+      }
+    } on FirebaseAuthException catch (e) {
+      if (mounted) {
+        final msg = FirebaseErrorHandler.getMessage(e.code);
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg)));
+      }
+    }
+    finally {
+      if (mounted) setState(() => _isLoading = false);
+    }
+  }
+
+  Future<void> _sendPasswordResetEmail() async {
+    final email = _emailController.text.trim();
+    if (email.isEmpty || !email.contains('@')) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Enter a valid email')),
+      );
+      return;
+    }
+
+    await _authService.sendPasswordResetEmail(email: email);
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Password reset email sent')),
+      );
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      body: SafeArea(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.symmetric(
+            horizontal: AppConstants.screenPaddingLarge,
+            vertical: 48.0,
+          ),
+          child: Column(
+            children: [
+              const SizedBox(height: 50),
+              const Text(
+                'Student Login',
+                style: TextStyle(
+                  fontSize: 32,
+                  fontWeight: FontWeight.bold,
+                  color: AppColors.primary,
+                ),
+              ),
+              const SizedBox(height: 8),
+              Text(
+                'Sign in to continue',
+                style: TextStyle(fontSize: 16, color: Colors.grey[600]),
+              ),
+              const SizedBox(height: 48),
+
+              Form(
+                key: _formKey,
+                child: Column(
+                  children: [
+                    TextFormField(
+                      controller: _emailController,
+                      keyboardType: TextInputType.emailAddress,
+                      decoration: _inputDecoration(
+                        labelText: 'Email',
+                        icon: Icons.email,
+                      ),
+                      validator: (v) {
+                        if (v == null || v.isEmpty) return 'Email is required';
+                        if (!v.contains('@')) return 'Enter a valid email';
+                        return null;
+                      },
+                    ),
+                    const SizedBox(height: 24),
+                    TextFormField(
+                      controller: _passwordController,
+                      obscureText: !_showPassword,
+                      decoration: _inputDecoration(
+                        labelText: 'Password',
+                        icon: Icons.lock,
+                        suffixIcon: IconButton(
+                          icon: Icon(
+                            _showPassword
+                                ? Icons.visibility
+                                : Icons.visibility_off,
+                          ),
+                          onPressed: () =>
+                              setState(() => _showPassword = !_showPassword),
+                        ),
+                      ),
+                      validator: (v) =>
+                      v == null || v.isEmpty ? 'Password is required' : null,
+                    ),
+                  ],
+                ),
+              ),
+
+              const SizedBox(height: 48),
+
+              ElevatedButton(
+                onPressed: _isLoading ? null : _login,
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: AppColors.primary,
+                  minimumSize: const Size(double.infinity, AppConstants.buttonHeight),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(AppConstants.buttonRadius),
+                  ),
+                ),
+                child: _isLoading
+                    ? const CircularProgressIndicator(color: Colors.white)
+                    : const Text(
+                  'Login',
+                  style: TextStyle(
+                    fontSize: 18,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+              ),
+
+              const SizedBox(height: 16),
+
+              TextButton(
+                onPressed: _sendPasswordResetEmail,
+                child: const Text(
+                  "Forgot Password?",
+                  style: TextStyle(color: AppColors.primary),
+                ),
+              ),
+
+              const SizedBox(height: 8),
+
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  TextButton.icon(
+                    onPressed: () {
+                      context.router.pop();
+                    },
+                    icon: const Icon(Icons.arrow_back, size: 16),
+                    label: const Text(
+                      'Not a student?',
+                      style: TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w500,
+                      ),
+                    ),
+                    style: TextButton.styleFrom(
+                      foregroundColor: AppColors.error,
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 4,
+                      ),
+                    ),
+                  ),
+                  TextButton(
+                    onPressed: () => context.router.push(const StudentSignupRoute()),
+                    child: const Text("Don't have an account? Sign up"),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  InputDecoration _inputDecoration({
+    required String labelText,
+    required IconData icon,
+    Widget? suffixIcon,
+  }) {
+    return InputDecoration(
+      labelText: labelText,
+      border: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(AppConstants.radius),
+      ),
+      prefixIcon: Icon(icon, color: AppColors.primary),
+      suffixIcon: suffixIcon,
+    );
+  }
+}

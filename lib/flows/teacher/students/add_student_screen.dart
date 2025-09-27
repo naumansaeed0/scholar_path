@@ -2,6 +2,7 @@ import 'package:auto_route/auto_route.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:scholar_path/core/app_colors.dart';
+import 'package:scholar_path/core/routes/app_router.dart';
 
 @RoutePage()
 class AddStudentScreen extends StatefulWidget {
@@ -61,7 +62,11 @@ class _AddStudentScreenState extends State<AddStudentScreen> {
             .doc(widget.studentId)
             .update(studentData);
       }
-      if (mounted) context.router.pop();
+      if (mounted) {
+        context.router.pop();
+        context.router.pop();
+        context.router.push(const StudentListTeacherRoute());
+      }
     } finally {
       if (mounted) setState(() => _isLoading = false);
     }

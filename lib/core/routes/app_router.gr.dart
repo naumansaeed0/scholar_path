@@ -12,51 +12,18 @@ part of 'app_router.dart';
 
 /// generated route for
 /// [AddClassScreen]
-class AddClassRoute extends PageRouteInfo<AddClassRouteArgs> {
-  AddClassRoute({Key? key, String? classId, List<PageRouteInfo>? children})
-      : super(
-          AddClassRoute.name,
-          args: AddClassRouteArgs(key: key, classId: classId),
-          rawPathParams: {'classId': classId},
-          initialChildren: children,
-        );
+class AddClassRoute extends PageRouteInfo<void> {
+  const AddClassRoute({List<PageRouteInfo>? children})
+      : super(AddClassRoute.name, initialChildren: children);
 
   static const String name = 'AddClassRoute';
 
   static PageInfo page = PageInfo(
     name,
     builder: (data) {
-      final pathParams = data.inheritedPathParams;
-      final args = data.argsAs<AddClassRouteArgs>(
-        orElse: () =>
-            AddClassRouteArgs(classId: pathParams.optString('classId')),
-      );
-      return AddClassScreen(key: args.key, classId: args.classId);
+      return const AddClassScreen();
     },
   );
-}
-
-class AddClassRouteArgs {
-  const AddClassRouteArgs({this.key, this.classId});
-
-  final Key? key;
-
-  final String? classId;
-
-  @override
-  String toString() {
-    return 'AddClassRouteArgs{key: $key, classId: $classId}';
-  }
-
-  @override
-  bool operator ==(Object other) {
-    if (identical(this, other)) return true;
-    if (other is! AddClassRouteArgs) return false;
-    return key == other.key && classId == other.classId;
-  }
-
-  @override
-  int get hashCode => key.hashCode ^ classId.hashCode;
 }
 
 /// generated route for
@@ -65,10 +32,15 @@ class AddMaterialRoute extends PageRouteInfo<AddMaterialRouteArgs> {
   AddMaterialRoute({
     Key? key,
     String? materialId,
+    String? classId,
     List<PageRouteInfo>? children,
   }) : super(
           AddMaterialRoute.name,
-          args: AddMaterialRouteArgs(key: key, materialId: materialId),
+          args: AddMaterialRouteArgs(
+            key: key,
+            materialId: materialId,
+            classId: classId,
+          ),
           initialChildren: children,
         );
 
@@ -80,41 +52,53 @@ class AddMaterialRoute extends PageRouteInfo<AddMaterialRouteArgs> {
       final args = data.argsAs<AddMaterialRouteArgs>(
         orElse: () => const AddMaterialRouteArgs(),
       );
-      return AddMaterialScreen(key: args.key, materialId: args.materialId);
+      return AddMaterialScreen(
+        key: args.key,
+        materialId: args.materialId,
+        classId: args.classId,
+      );
     },
   );
 }
 
 class AddMaterialRouteArgs {
-  const AddMaterialRouteArgs({this.key, this.materialId});
+  const AddMaterialRouteArgs({this.key, this.materialId, this.classId});
 
   final Key? key;
 
   final String? materialId;
 
+  final String? classId;
+
   @override
   String toString() {
-    return 'AddMaterialRouteArgs{key: $key, materialId: $materialId}';
+    return 'AddMaterialRouteArgs{key: $key, materialId: $materialId, classId: $classId}';
   }
 
   @override
   bool operator ==(Object other) {
     if (identical(this, other)) return true;
     if (other is! AddMaterialRouteArgs) return false;
-    return key == other.key && materialId == other.materialId;
+    return key == other.key &&
+        materialId == other.materialId &&
+        classId == other.classId;
   }
 
   @override
-  int get hashCode => key.hashCode ^ materialId.hashCode;
+  int get hashCode => key.hashCode ^ materialId.hashCode ^ classId.hashCode;
 }
 
 /// generated route for
 /// [AddQuizScreen]
 class AddQuizRoute extends PageRouteInfo<AddQuizRouteArgs> {
-  AddQuizRoute({Key? key, String? quizId, List<PageRouteInfo>? children})
-      : super(
+  AddQuizRoute({
+    Key? key,
+    String? quizId,
+    String? classId,
+    List<PageRouteInfo>? children,
+  }) : super(
           AddQuizRoute.name,
-          args: AddQuizRouteArgs(key: key, quizId: quizId),
+          args: AddQuizRouteArgs(key: key, quizId: quizId, classId: classId),
           initialChildren: children,
         );
 
@@ -126,85 +110,56 @@ class AddQuizRoute extends PageRouteInfo<AddQuizRouteArgs> {
       final args = data.argsAs<AddQuizRouteArgs>(
         orElse: () => const AddQuizRouteArgs(),
       );
-      return AddQuizScreen(key: args.key, quizId: args.quizId);
+      return AddQuizScreen(
+        key: args.key,
+        quizId: args.quizId,
+        classId: args.classId,
+      );
     },
   );
 }
 
 class AddQuizRouteArgs {
-  const AddQuizRouteArgs({this.key, this.quizId});
+  const AddQuizRouteArgs({this.key, this.quizId, this.classId});
 
   final Key? key;
 
   final String? quizId;
 
+  final String? classId;
+
   @override
   String toString() {
-    return 'AddQuizRouteArgs{key: $key, quizId: $quizId}';
+    return 'AddQuizRouteArgs{key: $key, quizId: $quizId, classId: $classId}';
   }
 
   @override
   bool operator ==(Object other) {
     if (identical(this, other)) return true;
     if (other is! AddQuizRouteArgs) return false;
-    return key == other.key && quizId == other.quizId;
+    return key == other.key &&
+        quizId == other.quizId &&
+        classId == other.classId;
   }
 
   @override
-  int get hashCode => key.hashCode ^ quizId.hashCode;
+  int get hashCode => key.hashCode ^ quizId.hashCode ^ classId.hashCode;
 }
 
 /// generated route for
 /// [AddSemesterScreen]
-class AddSemesterRoute extends PageRouteInfo<AddSemesterRouteArgs> {
-  AddSemesterRoute({
-    Key? key,
-    String? semesterId,
-    List<PageRouteInfo>? children,
-  }) : super(
-          AddSemesterRoute.name,
-          args: AddSemesterRouteArgs(key: key, semesterId: semesterId),
-          rawPathParams: {'semesterId': semesterId},
-          initialChildren: children,
-        );
+class AddSemesterRoute extends PageRouteInfo<void> {
+  const AddSemesterRoute({List<PageRouteInfo>? children})
+      : super(AddSemesterRoute.name, initialChildren: children);
 
   static const String name = 'AddSemesterRoute';
 
   static PageInfo page = PageInfo(
     name,
     builder: (data) {
-      final pathParams = data.inheritedPathParams;
-      final args = data.argsAs<AddSemesterRouteArgs>(
-        orElse: () => AddSemesterRouteArgs(
-          semesterId: pathParams.optString('semesterId'),
-        ),
-      );
-      return AddSemesterScreen(key: args.key, semesterId: args.semesterId);
+      return const AddSemesterScreen();
     },
   );
-}
-
-class AddSemesterRouteArgs {
-  const AddSemesterRouteArgs({this.key, this.semesterId});
-
-  final Key? key;
-
-  final String? semesterId;
-
-  @override
-  String toString() {
-    return 'AddSemesterRouteArgs{key: $key, semesterId: $semesterId}';
-  }
-
-  @override
-  bool operator ==(Object other) {
-    if (identical(this, other)) return true;
-    if (other is! AddSemesterRouteArgs) return false;
-    return key == other.key && semesterId == other.semesterId;
-  }
-
-  @override
-  int get hashCode => key.hashCode ^ semesterId.hashCode;
 }
 
 /// generated route for
@@ -255,51 +210,18 @@ class AddStudentRouteArgs {
 
 /// generated route for
 /// [AddTeacherScreen]
-class AddTeacherRoute extends PageRouteInfo<AddTeacherRouteArgs> {
-  AddTeacherRoute({Key? key, String? teacherId, List<PageRouteInfo>? children})
-      : super(
-          AddTeacherRoute.name,
-          args: AddTeacherRouteArgs(key: key, teacherId: teacherId),
-          rawPathParams: {'teacherId': teacherId},
-          initialChildren: children,
-        );
+class AddTeacherRoute extends PageRouteInfo<void> {
+  const AddTeacherRoute({List<PageRouteInfo>? children})
+      : super(AddTeacherRoute.name, initialChildren: children);
 
   static const String name = 'AddTeacherRoute';
 
   static PageInfo page = PageInfo(
     name,
     builder: (data) {
-      final pathParams = data.inheritedPathParams;
-      final args = data.argsAs<AddTeacherRouteArgs>(
-        orElse: () =>
-            AddTeacherRouteArgs(teacherId: pathParams.optString('teacherId')),
-      );
-      return AddTeacherScreen(key: args.key, teacherId: args.teacherId);
+      return const AddTeacherScreen();
     },
   );
-}
-
-class AddTeacherRouteArgs {
-  const AddTeacherRouteArgs({this.key, this.teacherId});
-
-  final Key? key;
-
-  final String? teacherId;
-
-  @override
-  String toString() {
-    return 'AddTeacherRouteArgs{key: $key, teacherId: $teacherId}';
-  }
-
-  @override
-  bool operator ==(Object other) {
-    if (identical(this, other)) return true;
-    if (other is! AddTeacherRouteArgs) return false;
-    return key == other.key && teacherId == other.teacherId;
-  }
-
-  @override
-  int get hashCode => key.hashCode ^ teacherId.hashCode;
 }
 
 /// generated route for
@@ -383,6 +305,58 @@ class DashboardRoute extends PageRouteInfo<void> {
 }
 
 /// generated route for
+/// [EditStudentScreen]
+class EditStudentRoute extends PageRouteInfo<EditStudentRouteArgs> {
+  EditStudentRoute({
+    Key? key,
+    required String studentId,
+    List<PageRouteInfo>? children,
+  }) : super(
+          EditStudentRoute.name,
+          args: EditStudentRouteArgs(key: key, studentId: studentId),
+          rawPathParams: {'studentId': studentId},
+          initialChildren: children,
+        );
+
+  static const String name = 'EditStudentRoute';
+
+  static PageInfo page = PageInfo(
+    name,
+    builder: (data) {
+      final pathParams = data.inheritedPathParams;
+      final args = data.argsAs<EditStudentRouteArgs>(
+        orElse: () =>
+            EditStudentRouteArgs(studentId: pathParams.getString('studentId')),
+      );
+      return EditStudentScreen(key: args.key, studentId: args.studentId);
+    },
+  );
+}
+
+class EditStudentRouteArgs {
+  const EditStudentRouteArgs({this.key, required this.studentId});
+
+  final Key? key;
+
+  final String studentId;
+
+  @override
+  String toString() {
+    return 'EditStudentRouteArgs{key: $key, studentId: $studentId}';
+  }
+
+  @override
+  bool operator ==(Object other) {
+    if (identical(this, other)) return true;
+    if (other is! EditStudentRouteArgs) return false;
+    return key == other.key && studentId == other.studentId;
+  }
+
+  @override
+  int get hashCode => key.hashCode ^ studentId.hashCode;
+}
+
+/// generated route for
 /// [LibraryScreen]
 class LibraryRoute extends PageRouteInfo<void> {
   const LibraryRoute({List<PageRouteInfo>? children})
@@ -462,6 +436,22 @@ class MaterialViewerRouteArgs {
 }
 
 /// generated route for
+/// [OnboardingScreen]
+class OnboardingRoute extends PageRouteInfo<void> {
+  const OnboardingRoute({List<PageRouteInfo>? children})
+      : super(OnboardingRoute.name, initialChildren: children);
+
+  static const String name = 'OnboardingRoute';
+
+  static PageInfo page = PageInfo(
+    name,
+    builder: (data) {
+      return const OnboardingScreen();
+    },
+  );
+}
+
+/// generated route for
 /// [QuizListTeacherScreen]
 class QuizListTeacherRoute extends PageRouteInfo<void> {
   const QuizListTeacherRoute({List<PageRouteInfo>? children})
@@ -482,11 +472,12 @@ class QuizListTeacherRoute extends PageRouteInfo<void> {
 class QuizQuestionRoute extends PageRouteInfo<QuizQuestionRouteArgs> {
   QuizQuestionRoute({
     Key? key,
-    required Quiz quiz,
+    required String quizId,
     List<PageRouteInfo>? children,
   }) : super(
           QuizQuestionRoute.name,
-          args: QuizQuestionRouteArgs(key: key, quiz: quiz),
+          args: QuizQuestionRouteArgs(key: key, quizId: quizId),
+          rawPathParams: {'quizId': quizId},
           initialChildren: children,
         );
 
@@ -495,33 +486,37 @@ class QuizQuestionRoute extends PageRouteInfo<QuizQuestionRouteArgs> {
   static PageInfo page = PageInfo(
     name,
     builder: (data) {
-      final args = data.argsAs<QuizQuestionRouteArgs>();
-      return QuizQuestionScreen(key: args.key, quiz: args.quiz);
+      final pathParams = data.inheritedPathParams;
+      final args = data.argsAs<QuizQuestionRouteArgs>(
+        orElse: () =>
+            QuizQuestionRouteArgs(quizId: pathParams.getString('quizId')),
+      );
+      return QuizQuestionScreen(key: args.key, quizId: args.quizId);
     },
   );
 }
 
 class QuizQuestionRouteArgs {
-  const QuizQuestionRouteArgs({this.key, required this.quiz});
+  const QuizQuestionRouteArgs({this.key, required this.quizId});
 
   final Key? key;
 
-  final Quiz quiz;
+  final String quizId;
 
   @override
   String toString() {
-    return 'QuizQuestionRouteArgs{key: $key, quiz: $quiz}';
+    return 'QuizQuestionRouteArgs{key: $key, quizId: $quizId}';
   }
 
   @override
   bool operator ==(Object other) {
     if (identical(this, other)) return true;
     if (other is! QuizQuestionRouteArgs) return false;
-    return key == other.key && quiz == other.quiz;
+    return key == other.key && quizId == other.quizId;
   }
 
   @override
-  int get hashCode => key.hashCode ^ quiz.hashCode;
+  int get hashCode => key.hashCode ^ quizId.hashCode;
 }
 
 /// generated route for
@@ -529,18 +524,19 @@ class QuizQuestionRouteArgs {
 class QuizResultRoute extends PageRouteInfo<QuizResultRouteArgs> {
   QuizResultRoute({
     Key? key,
+    required String quizId,
     required int score,
     required int total,
-    required Quiz quiz,
     List<PageRouteInfo>? children,
   }) : super(
           QuizResultRoute.name,
           args: QuizResultRouteArgs(
             key: key,
+            quizId: quizId,
             score: score,
             total: total,
-            quiz: quiz,
           ),
+          rawPathParams: {'quizId': quizId},
           initialChildren: children,
         );
 
@@ -552,9 +548,9 @@ class QuizResultRoute extends PageRouteInfo<QuizResultRouteArgs> {
       final args = data.argsAs<QuizResultRouteArgs>();
       return QuizResultScreen(
         key: args.key,
+        quizId: args.quizId,
         score: args.score,
         total: args.total,
-        quiz: args.quiz,
       );
     },
   );
@@ -563,22 +559,22 @@ class QuizResultRoute extends PageRouteInfo<QuizResultRouteArgs> {
 class QuizResultRouteArgs {
   const QuizResultRouteArgs({
     this.key,
+    required this.quizId,
     required this.score,
     required this.total,
-    required this.quiz,
   });
 
   final Key? key;
+
+  final String quizId;
 
   final int score;
 
   final int total;
 
-  final Quiz quiz;
-
   @override
   String toString() {
-    return 'QuizResultRouteArgs{key: $key, score: $score, total: $total, quiz: $quiz}';
+    return 'QuizResultRouteArgs{key: $key, quizId: $quizId, score: $score, total: $total}';
   }
 
   @override
@@ -586,14 +582,46 @@ class QuizResultRouteArgs {
     if (identical(this, other)) return true;
     if (other is! QuizResultRouteArgs) return false;
     return key == other.key &&
+        quizId == other.quizId &&
         score == other.score &&
-        total == other.total &&
-        quiz == other.quiz;
+        total == other.total;
   }
 
   @override
   int get hashCode =>
-      key.hashCode ^ score.hashCode ^ total.hashCode ^ quiz.hashCode;
+      key.hashCode ^ quizId.hashCode ^ score.hashCode ^ total.hashCode;
+}
+
+/// generated route for
+/// [sendPasswordResetEmailScreen]
+class sendPasswordResetEmailRoute extends PageRouteInfo<void> {
+  const sendPasswordResetEmailRoute({List<PageRouteInfo>? children})
+      : super(sendPasswordResetEmailRoute.name, initialChildren: children);
+
+  static const String name = 'sendPasswordResetEmailRoute';
+
+  static PageInfo page = PageInfo(
+    name,
+    builder: (data) {
+      return const sendPasswordResetEmailScreen();
+    },
+  );
+}
+
+/// generated route for
+/// [RoleSelectionScreen]
+class RoleSelectionRoute extends PageRouteInfo<void> {
+  const RoleSelectionRoute({List<PageRouteInfo>? children})
+      : super(RoleSelectionRoute.name, initialChildren: children);
+
+  static const String name = 'RoleSelectionRoute';
+
+  static PageInfo page = PageInfo(
+    name,
+    builder: (data) {
+      return const RoleSelectionScreen();
+    },
+  );
 }
 
 /// generated route for
@@ -629,6 +657,145 @@ class SettingsRoute extends PageRouteInfo<void> {
 }
 
 /// generated route for
+/// [SplashScreen]
+class SplashRoute extends PageRouteInfo<void> {
+  const SplashRoute({List<PageRouteInfo>? children})
+      : super(SplashRoute.name, initialChildren: children);
+
+  static const String name = 'SplashRoute';
+
+  static PageInfo page = PageInfo(
+    name,
+    builder: (data) {
+      return const SplashScreen();
+    },
+  );
+}
+
+/// generated route for
+/// [StudentClassDetailScreen]
+class StudentClassDetailRoute
+    extends PageRouteInfo<StudentClassDetailRouteArgs> {
+  StudentClassDetailRoute({
+    Key? key,
+    required String classId,
+    List<PageRouteInfo>? children,
+  }) : super(
+          StudentClassDetailRoute.name,
+          args: StudentClassDetailRouteArgs(key: key, classId: classId),
+          rawPathParams: {'classId': classId},
+          initialChildren: children,
+        );
+
+  static const String name = 'StudentClassDetailRoute';
+
+  static PageInfo page = PageInfo(
+    name,
+    builder: (data) {
+      final pathParams = data.inheritedPathParams;
+      final args = data.argsAs<StudentClassDetailRouteArgs>(
+        orElse: () => StudentClassDetailRouteArgs(
+          classId: pathParams.getString('classId'),
+        ),
+      );
+      return StudentClassDetailScreen(key: args.key, classId: args.classId);
+    },
+  );
+}
+
+class StudentClassDetailRouteArgs {
+  const StudentClassDetailRouteArgs({this.key, required this.classId});
+
+  final Key? key;
+
+  final String classId;
+
+  @override
+  String toString() {
+    return 'StudentClassDetailRouteArgs{key: $key, classId: $classId}';
+  }
+
+  @override
+  bool operator ==(Object other) {
+    if (identical(this, other)) return true;
+    if (other is! StudentClassDetailRouteArgs) return false;
+    return key == other.key && classId == other.classId;
+  }
+
+  @override
+  int get hashCode => key.hashCode ^ classId.hashCode;
+}
+
+/// generated route for
+/// [StudentClassListScreen]
+class StudentClassListRoute extends PageRouteInfo<void> {
+  const StudentClassListRoute({List<PageRouteInfo>? children})
+      : super(StudentClassListRoute.name, initialChildren: children);
+
+  static const String name = 'StudentClassListRoute';
+
+  static PageInfo page = PageInfo(
+    name,
+    builder: (data) {
+      return const StudentClassListScreen();
+    },
+  );
+}
+
+/// generated route for
+/// [StudentDetailScreen]
+class StudentDetailRoute extends PageRouteInfo<StudentDetailRouteArgs> {
+  StudentDetailRoute({
+    Key? key,
+    required String studentId,
+    List<PageRouteInfo>? children,
+  }) : super(
+          StudentDetailRoute.name,
+          args: StudentDetailRouteArgs(key: key, studentId: studentId),
+          rawPathParams: {'studentId': studentId},
+          initialChildren: children,
+        );
+
+  static const String name = 'StudentDetailRoute';
+
+  static PageInfo page = PageInfo(
+    name,
+    builder: (data) {
+      final pathParams = data.inheritedPathParams;
+      final args = data.argsAs<StudentDetailRouteArgs>(
+        orElse: () => StudentDetailRouteArgs(
+          studentId: pathParams.getString('studentId'),
+        ),
+      );
+      return StudentDetailScreen(key: args.key, studentId: args.studentId);
+    },
+  );
+}
+
+class StudentDetailRouteArgs {
+  const StudentDetailRouteArgs({this.key, required this.studentId});
+
+  final Key? key;
+
+  final String studentId;
+
+  @override
+  String toString() {
+    return 'StudentDetailRouteArgs{key: $key, studentId: $studentId}';
+  }
+
+  @override
+  bool operator ==(Object other) {
+    if (identical(this, other)) return true;
+    if (other is! StudentDetailRouteArgs) return false;
+    return key == other.key && studentId == other.studentId;
+  }
+
+  @override
+  int get hashCode => key.hashCode ^ studentId.hashCode;
+}
+
+/// generated route for
 /// [StudentListScreen]
 class StudentListRoute extends PageRouteInfo<void> {
   const StudentListRoute({List<PageRouteInfo>? children})
@@ -656,6 +823,231 @@ class StudentListTeacherRoute extends PageRouteInfo<void> {
     name,
     builder: (data) {
       return const StudentListTeacherScreen();
+    },
+  );
+}
+
+/// generated route for
+/// [StudentLoginScreen]
+class StudentLoginRoute extends PageRouteInfo<void> {
+  const StudentLoginRoute({List<PageRouteInfo>? children})
+      : super(StudentLoginRoute.name, initialChildren: children);
+
+  static const String name = 'StudentLoginRoute';
+
+  static PageInfo page = PageInfo(
+    name,
+    builder: (data) {
+      return const StudentLoginScreen();
+    },
+  );
+}
+
+/// generated route for
+/// [StudentMaterialListScreen]
+class StudentMaterialListRoute extends PageRouteInfo<void> {
+  const StudentMaterialListRoute({List<PageRouteInfo>? children})
+      : super(StudentMaterialListRoute.name, initialChildren: children);
+
+  static const String name = 'StudentMaterialListRoute';
+
+  static PageInfo page = PageInfo(
+    name,
+    builder: (data) {
+      return const StudentMaterialListScreen();
+    },
+  );
+}
+
+/// generated route for
+/// [StudentPerformanceScreen]
+class StudentPerformanceRoute
+    extends PageRouteInfo<StudentPerformanceRouteArgs> {
+  StudentPerformanceRoute({
+    Key? key,
+    String? classId,
+    String? studentId,
+    String? quizId,
+    List<PageRouteInfo>? children,
+  }) : super(
+          StudentPerformanceRoute.name,
+          args: StudentPerformanceRouteArgs(
+            key: key,
+            classId: classId,
+            studentId: studentId,
+            quizId: quizId,
+          ),
+          initialChildren: children,
+        );
+
+  static const String name = 'StudentPerformanceRoute';
+
+  static PageInfo page = PageInfo(
+    name,
+    builder: (data) {
+      final args = data.argsAs<StudentPerformanceRouteArgs>(
+        orElse: () => const StudentPerformanceRouteArgs(),
+      );
+      return StudentPerformanceScreen(
+        key: args.key,
+        classId: args.classId,
+        studentId: args.studentId,
+        quizId: args.quizId,
+      );
+    },
+  );
+}
+
+class StudentPerformanceRouteArgs {
+  const StudentPerformanceRouteArgs({
+    this.key,
+    this.classId,
+    this.studentId,
+    this.quizId,
+  });
+
+  final Key? key;
+
+  final String? classId;
+
+  final String? studentId;
+
+  final String? quizId;
+
+  @override
+  String toString() {
+    return 'StudentPerformanceRouteArgs{key: $key, classId: $classId, studentId: $studentId, quizId: $quizId}';
+  }
+
+  @override
+  bool operator ==(Object other) {
+    if (identical(this, other)) return true;
+    if (other is! StudentPerformanceRouteArgs) return false;
+    return key == other.key &&
+        classId == other.classId &&
+        studentId == other.studentId &&
+        quizId == other.quizId;
+  }
+
+  @override
+  int get hashCode =>
+      key.hashCode ^ classId.hashCode ^ studentId.hashCode ^ quizId.hashCode;
+}
+
+/// generated route for
+/// [StudentQuizListScreen]
+class StudentQuizListRoute extends PageRouteInfo<void> {
+  const StudentQuizListRoute({List<PageRouteInfo>? children})
+      : super(StudentQuizListRoute.name, initialChildren: children);
+
+  static const String name = 'StudentQuizListRoute';
+
+  static PageInfo page = PageInfo(
+    name,
+    builder: (data) {
+      return const StudentQuizListScreen();
+    },
+  );
+}
+
+/// generated route for
+/// [StudentSettingsScreen]
+class StudentSettingsRoute extends PageRouteInfo<void> {
+  const StudentSettingsRoute({List<PageRouteInfo>? children})
+      : super(StudentSettingsRoute.name, initialChildren: children);
+
+  static const String name = 'StudentSettingsRoute';
+
+  static PageInfo page = PageInfo(
+    name,
+    builder: (data) {
+      return const StudentSettingsScreen();
+    },
+  );
+}
+
+/// generated route for
+/// [StudentSignupScreen]
+class StudentSignupRoute extends PageRouteInfo<void> {
+  const StudentSignupRoute({List<PageRouteInfo>? children})
+      : super(StudentSignupRoute.name, initialChildren: children);
+
+  static const String name = 'StudentSignupRoute';
+
+  static PageInfo page = PageInfo(
+    name,
+    builder: (data) {
+      return const StudentSignupScreen();
+    },
+  );
+}
+
+/// generated route for
+/// [TeacherClassDetailScreen]
+class TeacherClassDetailRoute
+    extends PageRouteInfo<TeacherClassDetailRouteArgs> {
+  TeacherClassDetailRoute({
+    Key? key,
+    required String classId,
+    List<PageRouteInfo>? children,
+  }) : super(
+          TeacherClassDetailRoute.name,
+          args: TeacherClassDetailRouteArgs(key: key, classId: classId),
+          rawPathParams: {'classId': classId},
+          initialChildren: children,
+        );
+
+  static const String name = 'TeacherClassDetailRoute';
+
+  static PageInfo page = PageInfo(
+    name,
+    builder: (data) {
+      final pathParams = data.inheritedPathParams;
+      final args = data.argsAs<TeacherClassDetailRouteArgs>(
+        orElse: () => TeacherClassDetailRouteArgs(
+          classId: pathParams.getString('classId'),
+        ),
+      );
+      return TeacherClassDetailScreen(key: args.key, classId: args.classId);
+    },
+  );
+}
+
+class TeacherClassDetailRouteArgs {
+  const TeacherClassDetailRouteArgs({this.key, required this.classId});
+
+  final Key? key;
+
+  final String classId;
+
+  @override
+  String toString() {
+    return 'TeacherClassDetailRouteArgs{key: $key, classId: $classId}';
+  }
+
+  @override
+  bool operator ==(Object other) {
+    if (identical(this, other)) return true;
+    if (other is! TeacherClassDetailRouteArgs) return false;
+    return key == other.key && classId == other.classId;
+  }
+
+  @override
+  int get hashCode => key.hashCode ^ classId.hashCode;
+}
+
+/// generated route for
+/// [TeacherClassListScreen]
+class TeacherClassListRoute extends PageRouteInfo<void> {
+  const TeacherClassListRoute({List<PageRouteInfo>? children})
+      : super(TeacherClassListRoute.name, initialChildren: children);
+
+  static const String name = 'TeacherClassListRoute';
+
+  static PageInfo page = PageInfo(
+    name,
+    builder: (data) {
+      return const TeacherClassListScreen();
     },
   );
 }
@@ -704,6 +1096,74 @@ class TeacherLoginRoute extends PageRouteInfo<void> {
     name,
     builder: (data) {
       return const TeacherLoginScreen();
+    },
+  );
+}
+
+/// generated route for
+/// [TeacherQuizDetailScreen]
+class TeacherQuizDetailRoute extends PageRouteInfo<TeacherQuizDetailRouteArgs> {
+  TeacherQuizDetailRoute({
+    Key? key,
+    required String quizId,
+    List<PageRouteInfo>? children,
+  }) : super(
+          TeacherQuizDetailRoute.name,
+          args: TeacherQuizDetailRouteArgs(key: key, quizId: quizId),
+          rawPathParams: {'quizId': quizId},
+          initialChildren: children,
+        );
+
+  static const String name = 'TeacherQuizDetailRoute';
+
+  static PageInfo page = PageInfo(
+    name,
+    builder: (data) {
+      final pathParams = data.inheritedPathParams;
+      final args = data.argsAs<TeacherQuizDetailRouteArgs>(
+        orElse: () =>
+            TeacherQuizDetailRouteArgs(quizId: pathParams.getString('quizId')),
+      );
+      return TeacherQuizDetailScreen(key: args.key, quizId: args.quizId);
+    },
+  );
+}
+
+class TeacherQuizDetailRouteArgs {
+  const TeacherQuizDetailRouteArgs({this.key, required this.quizId});
+
+  final Key? key;
+
+  final String quizId;
+
+  @override
+  String toString() {
+    return 'TeacherQuizDetailRouteArgs{key: $key, quizId: $quizId}';
+  }
+
+  @override
+  bool operator ==(Object other) {
+    if (identical(this, other)) return true;
+    if (other is! TeacherQuizDetailRouteArgs) return false;
+    return key == other.key && quizId == other.quizId;
+  }
+
+  @override
+  int get hashCode => key.hashCode ^ quizId.hashCode;
+}
+
+/// generated route for
+/// [TeacherSettingsScreen]
+class TeacherSettingsRoute extends PageRouteInfo<void> {
+  const TeacherSettingsRoute({List<PageRouteInfo>? children})
+      : super(TeacherSettingsRoute.name, initialChildren: children);
+
+  static const String name = 'TeacherSettingsRoute';
+
+  static PageInfo page = PageInfo(
+    name,
+    builder: (data) {
+      return const TeacherSettingsScreen();
     },
   );
 }

@@ -25,9 +25,30 @@ class AppFonts {
     color: AppColors.textPrimary,
   );
 
+  static const TextStyle headlineMedium = TextStyle(
+    fontFamily: _fontFamily,
+    fontSize: 22,
+    fontWeight: FontWeight.w600,
+    color: AppColors.textPrimary,
+  );
+
+  static const TextStyle headlineSmall = TextStyle(
+    fontFamily: _fontFamily,
+    fontSize: 20,
+    fontWeight: FontWeight.w600,
+    color: AppColors.textPrimary,
+  );
+
   static const TextStyle titleLarge = TextStyle(
     fontFamily: _fontFamily,
     fontSize: 20,
+    fontWeight: FontWeight.w500,
+    color: AppColors.textPrimary,
+  );
+
+  static const TextStyle titleMedium = TextStyle(
+    fontFamily: _fontFamily,
+    fontSize: 18,
     fontWeight: FontWeight.w500,
     color: AppColors.textPrimary,
   );

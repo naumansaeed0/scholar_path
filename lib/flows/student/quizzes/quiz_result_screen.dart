@@ -2,18 +2,22 @@ import 'package:flutter/material.dart';
 import 'package:auto_route/auto_route.dart';
 import 'package:scholar_path/models/quiz_model.dart';
 import 'package:scholar_path/core/routes/app_router.dart';
+import 'package:scholar_path/core/app_colors.dart';
+import 'package:scholar_path/core/app_constants.dart';
+import 'package:scholar_path/core/app_fonts.dart';
+import 'package:scholar_path/services/quiz_service.dart';
 
 @RoutePage()
 class QuizResultScreen extends StatefulWidget {
+  final String quizId;
   final int score;
   final int total;
-  final Quiz quiz;
 
   const QuizResultScreen({
     super.key,
+    @PathParam('quizId') required this.quizId,
     required this.score,
     required this.total,
-    required this.quiz,
   });
 
   @override
@@ -22,12 +26,21 @@ class QuizResultScreen extends StatefulWidget {
 
 class _QuizResultScreenState extends State<QuizResultScreen>
     with SingleTickerProviderStateMixin {
+  final QuizService _quizService = QuizService();
+  
   late AnimationController _controller;
   late Animation<double> _animation;
+  QuizModel? _quiz;
+  bool _loading = true;
 
   @override
   void initState() {
     super.initState();
+    _loadQuiz();
+    _setupAnimation();
+  }
+
+  void _setupAnimation() {
     _controller = AnimationController(
       vsync: this,
       duration: const Duration(seconds: 1),
@@ -41,6 +54,19 @@ class _QuizResultScreenState extends State<QuizResultScreen>
     _controller.forward();
   }
 
+  Future<void> _loadQuiz() async {
+    try {
+      final quiz = await _quizService.getQuiz(widget.quizId);
+      setState(() {
+        _quiz = quiz;
+        _loading = false;
+      });
+    } catch (e) {
+      debugPrint("Error loading quiz: $e");
+      setState(() => _loading = false);
+    }
+  }
+
   @override
   void dispose() {
     _controller.dispose();
@@ -49,7 +75,17 @@ class _QuizResultScreenState extends State<QuizResultScreen>
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
+    if (_loading) {
+      return Scaffold(
+        appBar: AppBar(
+          title: const Text("Loading Results..."),
+          backgroundColor: AppColors.primary,
+          foregroundColor: Colors.white,
+        ),
+        body: const Center(child: CircularProgressIndicator()),
+      );
+    }
+
     final double scorePercentage = widget.score / widget.total;
     final percentage = (scorePercentage * 100).toStringAsFixed(0);
 
@@ -60,15 +96,15 @@ class _QuizResultScreenState extends State<QuizResultScreen>
     if (scorePercentage >= 0.8) {
       message = "Excellent! 🎉 Keep up the great work.";
       scoreColor = Colors.green;
-      feedbackIcon = Icons.star_rounded;
-    } else if (scorePercentage >= 0.5) {
+      feedbackIcon = Icons.star;
+    } else if (scorePercentage >= 0.6) {
       message = "Good effort 👍 Review weak spots and try again.";
       scoreColor = Colors.orange;
-      feedbackIcon = Icons.thumb_up_rounded;
+      feedbackIcon = Icons.thumb_up;
     } else {
       message = "Don't worry! 💡 Revise the material and retry.";
       scoreColor = Colors.red;
-      feedbackIcon = Icons.lightbulb_outline_rounded;
+      feedbackIcon = Icons.lightbulb_outline;
     }
 
     return WillPopScope(
@@ -76,26 +112,36 @@ class _QuizResultScreenState extends State<QuizResultScreen>
       child: Scaffold(
         appBar: AppBar(
           automaticallyImplyLeading: false,
-          title: const Text(
-            'Quiz Result',
-            style: TextStyle(fontWeight: FontWeight.bold),
+          title: Text(
+            _quiz?.title ?? "Quiz Result",
+            style: AppFonts.titleLarge.copyWith(
+              fontWeight: FontWeight.bold,
+              color: Colors.white,
+            ),
           ),
+          backgroundColor: AppColors.primary,
+          foregroundColor: Colors.white,
           centerTitle: true,
         ),
         body: Center(
           child: Padding(
-            padding: const EdgeInsets.all(24),
+            padding: const EdgeInsets.all(AppConstants.screenPadding),
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
+                // Score display
                 Text(
                   'Your Score',
-                  style: theme.textTheme.headlineSmall
-                      ?.copyWith(fontWeight: FontWeight.w600),
+                  style: AppFonts.headlineSmall.copyWith(
+                    fontWeight: FontWeight.w600,
+                    color: AppColors.textPrimary,
+                  ),
                   textAlign: TextAlign.center,
                 ),
-                const SizedBox(height: 32),
+                const SizedBox(height: AppConstants.screenPaddingLarge),
+                
+                // Circular progress indicator
                 SizedBox(
                   height: 200,
                   width: 200,
@@ -112,8 +158,7 @@ class _QuizResultScreenState extends State<QuizResultScreen>
                               value: _animation.value,
                               strokeWidth: 12,
                               backgroundColor: scoreColor.withOpacity(0.2),
-                              valueColor:
-                              AlwaysStoppedAnimation<Color>(scoreColor),
+                              valueColor: AlwaysStoppedAnimation<Color>(scoreColor),
                             ),
                           ),
                           Column(
@@ -121,13 +166,17 @@ class _QuizResultScreenState extends State<QuizResultScreen>
                             children: [
                               Text(
                                 '$percentage%',
-                                style: theme.textTheme.displayMedium?.copyWith(
+                                style: AppFonts.displayMedium.copyWith(
                                   fontWeight: FontWeight.bold,
                                   color: scoreColor,
                                 ),
                               ),
-                              Text('${widget.score} / ${widget.total}',
-                                  style: theme.textTheme.headlineSmall),
+                              Text(
+                                '${widget.score} / ${widget.total}',
+                                style: AppFonts.headlineSmall.copyWith(
+                                  color: AppColors.textSecondary,
+                                ),
+                              ),
                             ],
                           ),
                         ],
@@ -135,49 +184,84 @@ class _QuizResultScreenState extends State<QuizResultScreen>
                     },
                   ),
                 ),
-                const SizedBox(height: 32),
+                const SizedBox(height: AppConstants.screenPaddingLarge),
+                
+                // Feedback message
                 Column(
                   children: [
-                    Icon(feedbackIcon, size: 40, color: scoreColor),
-                    const SizedBox(height: 8),
+                    Icon(
+                      feedbackIcon,
+                      size: 48,
+                      color: scoreColor,
+                    ),
+                    const SizedBox(height: AppConstants.smallSpacing),
                     Text(
                       message,
                       textAlign: TextAlign.center,
-                      style: theme.textTheme.titleLarge?.copyWith(
+                      style: AppFonts.titleLarge.copyWith(
                         color: scoreColor,
                         fontWeight: FontWeight.bold,
                       ),
                     ),
                   ],
                 ),
-                const SizedBox(height: 40),
-                OutlinedButton.icon(
+                const SizedBox(height: AppConstants.screenPaddingLarge),
+                
+                // Action buttons
+                ElevatedButton.icon(
                   onPressed: () {
-                    context.router.replace(
-                      QuizQuestionRoute(quiz: widget.quiz),
+                    context.router.push(
+                      QuizQuestionRoute(quizId: widget.quizId),
                     );
                   },
-                  icon: const Icon(Icons.refresh_rounded),
-                  label: const Text('Retry Quiz'),
-                  style: OutlinedButton.styleFrom(
+                  icon: const Icon(Icons.refresh),
+                  label: const Text("Retry Quiz"),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: AppColors.primary,
+                    foregroundColor: Colors.white,
                     padding: const EdgeInsets.symmetric(vertical: 16),
                     shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(30.0)),
-                    side: BorderSide(color: theme.primaryColor, width: 2),
-                    textStyle: const TextStyle(fontSize: 16),
+                      borderRadius: BorderRadius.circular(AppConstants.radiusLarge),
+                    ),
+                    textStyle: AppFonts.bodyLarge.copyWith(
+                      fontWeight: FontWeight.bold,
+                    ),
                   ),
                 ),
-                const SizedBox(height: 16),
+                const SizedBox(height: AppConstants.mediumSpacing),
                 OutlinedButton.icon(
-                  onPressed: () => context.pop(),
-                  icon: const Icon(Icons.list_rounded),
-                  label: const Text('Back to Quiz List'),
+                  onPressed: () {
+                    context.router.replaceAll([const StudentQuizListRoute()]);
+                  },
+                  icon: const Icon(Icons.list),
+                  label: const Text("Back to Quiz List"),
                   style: OutlinedButton.styleFrom(
+                    foregroundColor: AppColors.primary,
+                    side: const BorderSide(color: AppColors.primary, width: 2),
                     padding: const EdgeInsets.symmetric(vertical: 16),
                     shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(30.0)),
-                    side: BorderSide(color: theme.primaryColor, width: 2),
-                    textStyle: const TextStyle(fontSize: 16),
+                      borderRadius: BorderRadius.circular(AppConstants.radiusLarge),
+                    ),
+                    textStyle: AppFonts.bodyLarge.copyWith(
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                ),
+                const SizedBox(height: AppConstants.mediumSpacing),
+                OutlinedButton.icon(
+                  onPressed: () {
+                    context.router.replaceAll([const DashboardRoute()]);
+                  },
+                  icon: const Icon(Icons.home),
+                  label: const Text("Go to Dashboard"),
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: AppColors.textSecondary,
+                    side: BorderSide(color: AppColors.textSecondary.withOpacity(0.5)),
+                    padding: const EdgeInsets.symmetric(vertical: 16),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(AppConstants.radiusLarge),
+                    ),
+                    textStyle: AppFonts.bodyLarge,
                   ),
                 ),
               ],

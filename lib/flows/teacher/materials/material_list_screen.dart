@@ -1,4 +1,5 @@
 import 'package:auto_route/auto_route.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:scholar_path/core/app_colors.dart';
 import 'package:scholar_path/core/routes/app_router.dart';
@@ -12,8 +13,6 @@ class MaterialListScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final service = MaterialService();
-
     return Scaffold(
       appBar: AppBar(
         title: const Text("Manage Materials"),
@@ -27,18 +26,18 @@ class MaterialListScreen extends StatelessWidget {
           ),
         ],
       ),
-      body: StreamBuilder<List<MaterialModel>>(
-        stream: service.getAllMaterials(),
+      body: StreamBuilder<QuerySnapshot>(
+        stream: MaterialService().getAllMaterialsStream(),
         builder: (context, snapshot) {
-          if (snapshot.hasError) {
-            return const Center(child: Text("Something went wrong."));
-          }
-          if (!snapshot.hasData) {
+          if (snapshot.connectionState == ConnectionState.waiting) {
             return const Center(child: CircularProgressIndicator());
           }
 
-          final materials = snapshot.data!;
-          if (materials.isEmpty) {
+          if (snapshot.hasError) {
+            return Center(child: Text('Error: ${snapshot.error}'));
+          }
+
+          if (!snapshot.hasData || snapshot.data!.docs.isEmpty) {
             return const Center(
               child: Text(
                 "No materials uploaded yet.\nTap + to add one.",
@@ -47,6 +46,11 @@ class MaterialListScreen extends StatelessWidget {
               ),
             );
           }
+
+          final materials = snapshot.data!.docs
+              .map((doc) => MaterialModel.fromMap(
+                  doc.data() as Map<String, dynamic>, doc.id))
+              .toList();
 
           return ListView.builder(
             padding: const EdgeInsets.all(16),
@@ -61,7 +65,9 @@ class MaterialListScreen extends StatelessWidget {
                     AddMaterialRoute(materialId: material.id),
                   );
                 },
-                onDelete: () => service.deleteMaterial(material.id),
+                onDelete: () async {
+                  await MaterialService().deleteMaterial(material.id);
+                },
               );
             },
           );

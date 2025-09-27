@@ -1,43 +1,41 @@
+// models/semester.dart
 import 'package:cloud_firestore/cloud_firestore.dart';
 
 class Semester {
   final String id;
   final String name;
-  final String startDate;
-  final String endDate;
-  final String status;
-  final int? classCount;
+  final DateTime startDate;
+  final DateTime endDate;
+  final List<String> classIds;
+  final bool archived;
 
   Semester({
     required this.id,
     required this.name,
     required this.startDate,
     required this.endDate,
-    this.status = 'active',
-    this.classCount,
+    required this.classIds,
+    this.archived = false,
   });
-
-  factory Semester.fromFirestore(DocumentSnapshot doc) {
-    final data = doc.data() as Map<String, dynamic>? ?? {};
-    return Semester.fromMap(data, doc.id);
-  }
 
   factory Semester.fromMap(Map<String, dynamic> map, String id) {
     return Semester(
       id: id,
       name: map['name'] ?? '',
-      startDate: map['startDate'] ?? '',
-      endDate: map['endDate'] ?? '',
-      status: map['status'] ?? 'active',
-      classCount: map['classCount'] is int ? map['classCount'] as int : (map['classCount'] == null ? 0 : int.tryParse(map['classCount'].toString()) ?? 0),
+      startDate: (map['startDate'] as Timestamp?)?.toDate() ?? DateTime.now(),
+      endDate: (map['endDate'] as Timestamp?)?.toDate() ?? DateTime.now(),
+      classIds: List<String>.from(map['classIds'] ?? []),
+      archived: map['archived'] ?? false,
     );
   }
 
-  Map<String, dynamic> toMap() => {
-    'name': name,
-    'startDate': startDate,
-    'endDate': endDate,
-    'status': status,
-    'classCount': classCount ?? 0,
-  };
+  Map<String, dynamic> toMap() {
+    return {
+      'name': name,
+      'startDate': startDate,
+      'endDate': endDate,
+      'classIds': classIds,
+      'archived': archived,
+    };
+  }
 }

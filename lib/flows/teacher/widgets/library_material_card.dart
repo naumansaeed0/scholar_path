@@ -38,7 +38,7 @@ class LibraryMaterialCard extends StatelessWidget {
             ),
             const SizedBox(height: 8),
             Text(
-              material.description ?? "No description",
+              material.description,
               style: const TextStyle(fontSize: 14, color: Colors.black87),
             ),
             const SizedBox(height: 12),

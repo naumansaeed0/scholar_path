@@ -1,12 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-import 'package:scholar_path/view_models/dashboard_view_model.dart';
+import 'package:scholar_path/flows/student/view_models/dashboard_view_model.dart';
 import 'package:scholar_path/models/quiz_model.dart';
 import 'package:scholar_path/services/quiz_service.dart';
 import 'package:scholar_path/core/routes/app_router.dart';
 import 'package:auto_route/auto_route.dart';
 import 'package:scholar_path/flows/student/widgets/quiz_card.dart';
-import 'package:scholar_path/core/app_colors.dart';
 import 'package:scholar_path/core/app_constants.dart';
 
 class QuizListScreen extends StatelessWidget {
@@ -18,22 +17,38 @@ class QuizListScreen extends StatelessWidget {
     final student = dashboardVM.currentStudent;
 
     if (student == null) {
-      return const Scaffold(
-        body: Center(child: CircularProgressIndicator()),
+      return Scaffold(
+        appBar: AppBar(
+          automaticallyImplyLeading: false,
+          title: const Text('Quizzes'),
+          centerTitle: true,
+        ),
+        body: const Center(child: Text('Loading your profile...')),
+      );
+    }
+
+    if (student.classIds.isEmpty) {
+      return Scaffold(
+        appBar: AppBar(
+          automaticallyImplyLeading: false,
+          title: const Text('Quizzes'),
+          centerTitle: true,
+        ),
+        body: const Center(child: Text('No classes assigned yet.')),
       );
     }
 
     final quizService = QuizService();
-    final quizzesStream = quizService.getQuizzesByClass(student.classIds.first);
+    final quizzesFuture = quizService.getQuizzesByClass(student.classIds.first);
 
     return Scaffold(
       appBar: AppBar(
+        automaticallyImplyLeading: false,
         title: const Text('Quizzes'),
         centerTitle: true,
-        backgroundColor: AppColors.primary,
       ),
-      body: StreamBuilder<List<Quiz>>(
-        stream: quizzesStream,
+      body: FutureBuilder<List<QuizModel>>(
+        future: quizzesFuture,
         builder: (context, snapshot) {
           if (snapshot.connectionState == ConnectionState.waiting) {
             return const Center(child: CircularProgressIndicator());
@@ -44,10 +59,7 @@ class QuizListScreen extends StatelessWidget {
             return Center(
               child: Text(
                 "No quizzes available",
-                style: TextStyle(
-                  color: AppColors.textSecondary,
-                  fontSize: 16,
-                ),
+                style: Theme.of(context).textTheme.bodyMedium,
               ),
             );
           }
@@ -62,7 +74,7 @@ class QuizListScreen extends StatelessWidget {
                 child: QuizCard(
                   quiz: quiz,
                   onTap: () => context.router.push(
-                    QuizQuestionRoute(quiz: quiz),
+                    QuizQuestionRoute(quizId: quiz.id),
                   ),
                 ),
               );

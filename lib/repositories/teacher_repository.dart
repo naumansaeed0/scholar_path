@@ -2,32 +2,31 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:scholar_path/models/teacher_model.dart';
 
 class TeacherRepository {
-  final FirebaseFirestore _db = FirebaseFirestore.instance;
+  final CollectionReference _teachers =
+  FirebaseFirestore.instance.collection('teachers');
 
   Future<void> addTeacher(Teacher teacher) async {
-    await _db.collection('teachers').doc(teacher.id).set(teacher.toMap());
+    await _teachers.doc(teacher.id).set(teacher.toMap());
   }
 
   Future<Teacher?> getTeacherById(String id) async {
-    final doc = await _db.collection('teachers').doc(id).get();
+    final doc = await _teachers.doc(id).get();
     if (!doc.exists) return null;
-    final data = doc.data();
-    if (data == null) return null;
-    return Teacher.fromMap(data, doc.id);
+    return Teacher.fromMap(doc.data() as Map<String, dynamic>, doc.id);
   }
 
-  Stream<List<Teacher>> getAllTeachers() {
-    return _db.collection('teachers').snapshots().map(
-            (snap) => snap.docs
-            .map((d) => Teacher.fromMap(d.data(), d.id))
-            .toList());
+  Future<List<Teacher>> getAllTeachers() async {
+    final snap = await _teachers.where('archived', isEqualTo: false).get();
+    return snap.docs
+        .map((doc) => Teacher.fromMap(doc.data() as Map<String, dynamic>, doc.id))
+        .toList();
   }
 
-  Future<void> updateTeacher(String id, Map<String, dynamic> updates) async {
-    await _db.collection('teachers').doc(id).update(updates);
+  Future<void> updateTeacher(Teacher teacher) async {
+    await _teachers.doc(teacher.id).update(teacher.toMap());
   }
 
   Future<void> deleteTeacher(String id) async {
-    await _db.collection('teachers').doc(id).delete();
+    await _teachers.doc(id).update({'archived': true});
   }
 }

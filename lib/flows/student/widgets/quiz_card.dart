@@ -4,7 +4,7 @@ import 'package:scholar_path/core/app_constants.dart';
 import '../../../models/quiz_model.dart';
 
 class QuizCard extends StatelessWidget {
-  final Quiz quiz;
+  final QuizModel quiz;
   final VoidCallback onTap;
 
   const QuizCard({

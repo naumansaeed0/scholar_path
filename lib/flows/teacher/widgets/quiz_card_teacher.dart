@@ -5,15 +5,17 @@ import 'package:scholar_path/core/app_fonts.dart';
 import 'package:scholar_path/models/quiz_model.dart';
 
 class QuizCardTeacher extends StatelessWidget {
-  final Quiz quiz;
+  final QuizModel quiz;
   final VoidCallback? onEdit;
   final VoidCallback? onDelete;
+  final VoidCallback? onView; // 👈 Added
 
   const QuizCardTeacher({
     super.key,
     required this.quiz,
     this.onEdit,
     this.onDelete,
+    this.onView, // 👈 Added
   });
 
   @override
@@ -34,8 +36,11 @@ class QuizCardTeacher extends StatelessWidget {
                 CircleAvatar(
                   radius: 26,
                   backgroundColor: AppColors.primary.withOpacity(0.15),
-                  child: const Icon(Icons.quiz_rounded,
-                      color: AppColors.primary, size: 30),
+                  child: const Icon(
+                    Icons.quiz_rounded,
+                    color: AppColors.primary,
+                    size: 30,
+                  ),
                 ),
                 const SizedBox(width: AppConstants.mediumSpacing),
                 Expanded(
@@ -55,19 +60,38 @@ class QuizCardTeacher extends StatelessWidget {
             Row(
               mainAxisAlignment: MainAxisAlignment.end,
               children: [
-                if (onEdit != null)
+                if (onView != null)
+                  ElevatedButton.icon(
+                    onPressed: onView,
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: Colors.green,
+                      foregroundColor: Colors.white,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(
+                          AppConstants.buttonRadius,
+                        ),
+                      ),
+                    ),
+                    icon: const Icon(Icons.remove_red_eye, size: 18),
+                    label: const Text("View"),
+                  ),
+                if (onEdit != null) ...[
+                  const SizedBox(width: AppConstants.smallSpacing),
                   ElevatedButton.icon(
                     onPressed: onEdit,
                     style: ElevatedButton.styleFrom(
                       backgroundColor: Colors.blueAccent,
                       foregroundColor: Colors.white,
                       shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(AppConstants.buttonRadius),
+                        borderRadius: BorderRadius.circular(
+                          AppConstants.buttonRadius,
+                        ),
                       ),
                     ),
                     icon: const Icon(Icons.edit, size: 18),
                     label: const Text("Edit"),
                   ),
+                ],
                 if (onDelete != null) ...[
                   const SizedBox(width: AppConstants.smallSpacing),
                   ElevatedButton.icon(
@@ -76,7 +100,9 @@ class QuizCardTeacher extends StatelessWidget {
                       backgroundColor: Colors.redAccent,
                       foregroundColor: Colors.white,
                       shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(AppConstants.buttonRadius),
+                        borderRadius: BorderRadius.circular(
+                          AppConstants.buttonRadius,
+                        ),
                       ),
                     ),
                     icon: const Icon(Icons.delete, size: 18),

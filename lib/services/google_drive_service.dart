@@ -2,59 +2,70 @@ import 'dart:io';
 import 'package:google_sign_in/google_sign_in.dart';
 import 'package:googleapis/drive/v3.dart' as drive;
 import 'package:http/http.dart' as http;
+import '../models/material_model.dart';
+import '../repositories/material_repository.dart';
 
 class GoogleDriveService {
   final GoogleSignIn _googleSignIn = GoogleSignIn(
     scopes: [
       'email',
-      'https://www.googleapis.com/auth/drive.file',
+      'https://www.googleapis.com/auth/drive.file', // only files created by the app
     ],
   );
 
+  final MaterialRepository _materialRepo = MaterialRepository();
+
+  /// Sign in user with Google
   Future<GoogleSignInAccount?> signIn() async {
     return await _googleSignIn.signIn();
   }
 
+  /// Upload file to Google Drive and return public URL
   Future<String?> uploadFile(File file) async {
-    // Step 1: Sign in
-    final account = await _googleSignIn.signIn();
-    if (account == null) return null;
+    try {
+      final account = _googleSignIn.currentUser ?? await _googleSignIn.signIn();
+      if (account == null) return null;
 
-    // Step 2: Auth headers
-    final authHeaders = await account.authHeaders;
-    final client = _AuthenticatedClient(http.Client(), authHeaders);
-    final driveApi = drive.DriveApi(client);
+      final authHeaders = await account.authHeaders;
+      final client = _AuthenticatedClient(http.Client(), authHeaders);
+      final driveApi = drive.DriveApi(client);
 
-    // Step 3: Prepare file metadata
-    final driveFile = drive.File()..name = file.uri.pathSegments.last;
+      final driveFile = drive.File()..name = file.uri.pathSegments.last;
 
-    // Step 4: Upload file
-    final uploadedFile = await driveApi.files.create(
-      driveFile,
-      uploadMedia: drive.Media(file.openRead(), file.lengthSync()),
-    );
-
-    // Step 5: Make file public (anyone with link can read)
-    if (uploadedFile.id != null) {
-      final permission = drive.Permission.fromJson({
-        "type": "anyone",
-        "role": "reader",
-      });
-
-      await driveApi.permissions.create(
-        permission,
-        uploadedFile.id!,
+      final uploadedFile = await driveApi.files.create(
+        driveFile,
+        uploadMedia: drive.Media(file.openRead(), file.lengthSync()),
       );
 
-      print("✅ File uploaded and made public: ${uploadedFile.id}");
-    }
+      if (uploadedFile.id != null) {
+        final permission = drive.Permission(type: "anyone", role: "reader");
+        await driveApi.permissions.create(permission, uploadedFile.id!);
 
-    // Return the Drive file ID (you can send this to backend)
-    return uploadedFile.id;
+        final url = "https://drive.google.com/uc?id=${uploadedFile.id}";
+        print("✅ File uploaded and public: $url");
+        return url;
+      }
+
+      return null;
+    } catch (e) {
+      print("❌ Upload failed: $e");
+      return null;
+    }
+  }
+
+  /// Upload file to Google Drive AND save metadata in Firestore
+  Future<MaterialModel?> uploadAndSaveMaterial(File file, MaterialModel material) async {
+    final url = await uploadFile(file);
+    if (url == null) return null;
+
+    final updatedMaterial = material.copyWith(fileUrl: url);
+
+    await _materialRepo.addMaterial(updatedMaterial);
+    return updatedMaterial;
   }
 }
 
-// ----------- Authenticated Client ------------
+/// ----------- Authenticated Client ------------
 class _AuthenticatedClient extends http.BaseClient {
   final http.Client _client;
   final Map<String, String> _headers;

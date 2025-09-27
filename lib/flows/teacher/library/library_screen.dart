@@ -44,8 +44,8 @@ class _PendingMaterialsView extends StatelessWidget {
   Widget build(BuildContext context) {
     final service = MaterialService();
 
-    return StreamBuilder<List<MaterialModel>>(
-      stream: service.getPendingMaterialsStream(),
+    return FutureBuilder<List<MaterialModel>>(
+      future: service.getAllMaterials(),
       builder: (context, snapshot) {
         if (snapshot.hasError) {
           return const Center(child: Text("Error loading materials"));
@@ -66,8 +66,14 @@ class _PendingMaterialsView extends StatelessWidget {
             final material = materials[index];
             return LibraryMaterialCard(
               material: material,
-              onApprove: () => service.approveMaterial(material.id),
-              onDelete: () => service.deleteMaterial(material.id),
+              onApprove: () async {
+                await service.approveMaterial(material.id);
+                (context as Element).markNeedsBuild();
+              },
+              onDelete: () async {
+                await service.deleteMaterial(material.id);
+                (context as Element).markNeedsBuild();
+              },
             );
           },
         );
@@ -83,8 +89,8 @@ class _PublishedMaterialsView extends StatelessWidget {
   Widget build(BuildContext context) {
     final service = MaterialService();
 
-    return StreamBuilder<List<MaterialModel>>(
-      stream: service.getPublishedMaterialsStream(),
+    return FutureBuilder<List<MaterialModel>>(
+      future: service.getAllMaterials(),
       builder: (context, snapshot) {
         if (snapshot.hasError) {
           return const Center(child: Text("Error loading materials"));

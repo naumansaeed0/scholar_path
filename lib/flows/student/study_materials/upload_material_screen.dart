@@ -3,6 +3,7 @@ import 'package:auto_route/auto_route.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:scholar_path/core/routes/app_router.dart';
 import 'package:scholar_path/models/material_model.dart';
 import 'package:scholar_path/services/material_service.dart';
 import 'package:scholar_path/services/google_drive_service.dart';
@@ -81,10 +82,7 @@ class _UploadMaterialScreenState extends State<UploadMaterialScreen> {
         description: descriptionController.text.trim(),
         uploadedByUserId: user.uid,
         uploaderRole: 'student',
-        status: 'pending',
-        isInLibrary: false,
         fileUrl: "https://drive.google.com/file/d/$driveFileId/view", // public link
-        tags: [],
         createdAt: DateTime.now(),
       );
 
@@ -96,6 +94,8 @@ class _UploadMaterialScreenState extends State<UploadMaterialScreen> {
         const SnackBar(content: Text("✅ Upload successful!")),
       );
       context.router.pop();
+      context.router.pop();
+      context.router.push(const StudentMaterialListRoute());
     } catch (e) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text("Error: $e")),

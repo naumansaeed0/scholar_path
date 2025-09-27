@@ -19,14 +19,14 @@ class _MaterialViewerScreenState extends State<MaterialViewerScreen> {
   VideoPlayerController? _videoController;
   bool isLoading = true;
 
-  String get fileExtension => widget.file.fileUrl.split('.').last.toLowerCase();
+  String get fileExtension => (widget.file.fileUrl ?? '').split('.').last.toLowerCase();
 
   @override
   void initState() {
     super.initState();
 
     if (fileExtension == 'mp4' || fileExtension == 'mov') {
-      _videoController = VideoPlayerController.network(widget.file.fileUrl)
+      _videoController = VideoPlayerController.network(widget.file.fileUrl ?? '')
         ..initialize().then((_) {
           setState(() {
             isLoading = false;
@@ -52,7 +52,7 @@ class _MaterialViewerScreenState extends State<MaterialViewerScreen> {
     Widget content;
 
     if (fileExtension == 'pdf') {
-      content = PDFView(filePath: widget.file.fileUrl);
+      content = PDFView(filePath: widget.file.fileUrl ?? '');
     } else if (_videoController != null) {
       content = AspectRatio(
         aspectRatio: _videoController!.value.aspectRatio,
@@ -82,7 +82,7 @@ class _MaterialViewerScreenState extends State<MaterialViewerScreen> {
       );
     } else {
       // Fallback to WebView for Word, Docs, etc.
-      final previewUrl = 'https://docs.google.com/gview?url=${widget.file.fileUrl}&embedded=true';
+      final previewUrl = 'https://docs.google.com/gview?url=${widget.file.fileUrl ?? ''}&embedded=true';
       final controller = WebViewController()
         ..setJavaScriptMode(JavaScriptMode.unrestricted)
         ..loadRequest(Uri.parse(previewUrl));

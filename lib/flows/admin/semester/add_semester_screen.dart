@@ -1,163 +1,120 @@
+// flows/admin/semester/add_semester_screen.dart
 import 'package:auto_route/auto_route.dart';
-import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
-import 'package:scholar_path/core/app_colors.dart';
+import 'package:scholar_path/core/routes/app_router.dart';
 import 'package:scholar_path/models/semester_model.dart';
 import 'package:scholar_path/services/semester_service.dart';
+import 'package:scholar_path/core/app_colors.dart';
+import 'package:uuid/uuid.dart';
 
 @RoutePage()
 class AddSemesterScreen extends StatefulWidget {
-  final String? semesterId;
-
-  const AddSemesterScreen({super.key, @PathParam('semesterId') this.semesterId});
-
+  const AddSemesterScreen({super.key});
   @override
   State<AddSemesterScreen> createState() => _AddSemesterScreenState();
 }
 
 class _AddSemesterScreenState extends State<AddSemesterScreen> {
   final _formKey = GlobalKey<FormState>();
-  final _nameController = TextEditingController();
-  final _startController = TextEditingController();
-  final _endController = TextEditingController();
+  final _nameC = TextEditingController();
+  DateTime? _start;
+  DateTime? _end;
+  final SemesterService _semService = SemesterService();
 
-  bool _isLoading = false;
-
-  @override
-  void initState() {
-    super.initState();
-    if (widget.semesterId != null) {
-      _loadSemesterData();
+  Future<void> _save() async {
+    if (!(_formKey.currentState?.validate() ?? false) || _start == null || _end == null) {
+      ScaffoldMessenger.of(context)
+          .showSnackBar(const SnackBar(content: Text('Fill fields')));
+      return;
     }
-  }
-
-  @override
-  void dispose() {
-    _nameController.dispose();
-    _startController.dispose();
-    _endController.dispose();
-    super.dispose();
-  }
-
-  Future<void> _loadSemesterData() async {
-    setState(() => _isLoading = true);
-    final semester = await SemesterService().getSemester(widget.semesterId!);
-    if (semester != null) {
-      _nameController.text = semester.name;
-      _startController.text = semester.startDate;
-      _endController.text = semester.endDate;
-    }
-    setState(() => _isLoading = false);
-  }
-
-  Future<void> _saveSemester() async {
-    if (!_formKey.currentState!.validate()) return;
-
-    setState(() => _isLoading = true);
-
-    final semester = Semester(
-      id: widget.semesterId ?? FirebaseFirestore.instance.collection('semesters').doc().id,
-      name: _nameController.text.trim(),
-      startDate: _startController.text.trim(),
-      endDate: _endController.text.trim(),
-    );
-
-    if (widget.semesterId == null) {
-      await SemesterService().addSemester(semester);
-    } else {
-      await SemesterService().updateSemester(semester.id, semester.toMap());
-    }
-
-    setState(() => _isLoading = false);
+    final sem = Semester(
+        id: const Uuid().v4(),
+        name: _nameC.text.trim(),
+        startDate: _start!,
+        endDate: _end!,
+        classIds: []);
+    await _semService.addSemester(sem);
     if (mounted) context.router.pop();
+    if (mounted) context.router.pop();
+    if (mounted) context.router.push(const SemesterListRoute());
+  }
+
+  Future<void> _pickStart() async {
+    final d = await showDatePicker(
+        context: context,
+        initialDate: DateTime.now(),
+        firstDate: DateTime(2000),
+        lastDate: DateTime(2100));
+    if (d != null) setState(() => _start = d);
+  }
+
+  Future<void> _pickEnd() async {
+    final d = await showDatePicker(
+        context: context,
+        initialDate: _start ?? DateTime.now(),
+        firstDate: DateTime(2000),
+        lastDate: DateTime(2100));
+    if (d != null) setState(() => _end = d);
   }
 
   @override
   Widget build(BuildContext context) {
-    final isEditing = widget.semesterId != null;
-
     return Scaffold(
       appBar: AppBar(
-        title: Text(
-          isEditing ? 'Edit Semester' : 'Add Semester',
-          style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
-        ),
-        backgroundColor: AppColors.primary,
-        elevation: 4.0,
-        iconTheme: const IconThemeData(color: Colors.white),
-      ),
-      body: _isLoading
-          ? const Center(child: CircularProgressIndicator(color: AppColors.primary))
-          : SingleChildScrollView(
-        padding: const EdgeInsets.all(24.0),
-        child: Form(
-          key: _formKey,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              TextFormField(
-                controller: _nameController,
-                decoration: const InputDecoration(
-                  labelText: 'Semester Name',
-                  hintText: 'e.g., Fall 2025',
-                  border: OutlineInputBorder(),
-                  prefixIcon: Icon(Icons.school, color: AppColors.primary),
+          title: const Text('Add Semester'),
+          backgroundColor: AppColors.primary),
+      body: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Card(
+            elevation: 8,
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Form( // <-- ADD THE FORM WIDGET HERE
+                key: _formKey, // <-- ASSIGN THE KEY HERE
+                child: Column(
+                  children: [
+                    TextFormField(
+                        controller: _nameC,
+                        decoration:
+                        const InputDecoration(labelText: 'Semester name'),
+                        // Add a validator to make the form validation useful
+                        validator: (value) {
+                          if (value == null || value.trim().isEmpty) {
+                            return 'Please enter a name.';
+                          }
+                          return null; // Null means validation passed
+                        }),
+                    const SizedBox(height: 12),
+                    Row(children: [
+                      Expanded(
+                          child: ElevatedButton(
+                              onPressed: _pickStart,
+                              child: Text(_start == null
+                                  ? 'Pick start date'
+                                  : _start!
+                                  .toLocal()
+                                  .toString()
+                                  .split(' ')
+                                  .first))),
+                      const SizedBox(width: 8),
+                      Expanded(
+                          child: ElevatedButton(
+                              onPressed: _pickEnd,
+                              child: Text(_end == null
+                                  ? 'Pick end date'
+                                  : _end!.toLocal().toString().split(' ').first)))
+                    ]),
+                    const SizedBox(height: 18),
+                    SizedBox(
+                        width: double.infinity,
+                        child: ElevatedButton(
+                            onPressed: _save,
+                            child: const Text('Save Semester'))),
+                  ],
                 ),
-                validator: (value) =>
-                value == null || value.isEmpty ? 'Semester name is required' : null,
-              ),
-              const SizedBox(height: 20),
-              TextFormField(
-                controller: _startController,
-                decoration: const InputDecoration(
-                  labelText: 'Start Date',
-                  hintText: 'YYYY-MM-DD',
-                  border: OutlineInputBorder(),
-                  prefixIcon: Icon(Icons.date_range, color: AppColors.primary),
-                ),
-                validator: (value) =>
-                value == null || value.isEmpty ? 'Start date is required' : null,
-              ),
-              const SizedBox(height: 20),
-              TextFormField(
-                controller: _endController,
-                decoration: const InputDecoration(
-                  labelText: 'End Date',
-                  hintText: 'YYYY-MM-DD',
-                  border: OutlineInputBorder(),
-                  prefixIcon: Icon(Icons.event, color: AppColors.primary),
-                ),
-                validator: (value) =>
-                value == null || value.isEmpty ? 'End date is required' : null,
-              ),
-              const SizedBox(height: 32),
-              ElevatedButton(
-                onPressed: _saveSemester,
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: AppColors.primary,
-                  padding: const EdgeInsets.symmetric(vertical: 16),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  elevation: 4,
-                ),
-                child: _isLoading
-                    ? const SizedBox(
-                  height: 20,
-                  width: 20,
-                  child: CircularProgressIndicator(
-                      color: Colors.white, strokeWidth: 2),
-                )
-                    : Text(
-                  isEditing ? 'Save Changes' : 'Add Semester',
-                  style: const TextStyle(
-                      fontSize: 18, fontWeight: FontWeight.bold, color: Colors.white),
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
+              ), // <-- CLOSING FORM WIDGET
+            ),
+          )),
     );
   }
 }

@@ -1,68 +1,119 @@
+// models/quiz_model.dart
 import 'package:cloud_firestore/cloud_firestore.dart';
 
-class Quiz {
-  final String id;
-  final String title;
-  final String createdByUserId;
-  final String? createdByUserName;
-  final String classId;
-  final String semesterId;
-  final List<Map<String, dynamic>> questions;
-  final String status; // draft | active | archived
-  final int durationMinutes;
-  final DateTime createdAt;
+class QuizQuestion {
+  final String questionText;
+  final List<String> options;
+  final int correctAnswerIndex;
 
-  Quiz({
-    required this.id,
-    required this.title,
-    required this.createdByUserId,
-    this.createdByUserName,
-    required this.classId,
-    required this.semesterId,
-    this.questions = const [],
-    this.status = 'active',
-    this.durationMinutes = 30,
-    required this.createdAt,
+  QuizQuestion({
+    required this.questionText,
+    required this.options,
+    required this.correctAnswerIndex,
   });
 
-  factory Quiz.fromFirestore(DocumentSnapshot doc) {
-    final data = doc.data() as Map<String, dynamic>? ?? {};
-    return Quiz.fromMap(data, doc.id);
-  }
-
-  factory Quiz.fromMap(Map<String, dynamic> map, String id) {
-    final rawQuestions = map['questions'] as List<dynamic>? ?? [];
-    final parsedQuestions = rawQuestions.map<Map<String, dynamic>>((q) {
-      if (q is Map<String, dynamic>) return q;
-      if (q is Map) return Map<String, dynamic>.from(q);
-      return <String, dynamic>{};
-    }).toList();
-
-    return Quiz(
-      id: id,
-      title: map['title'] ?? '',
-      createdByUserId: map['createdByUserId'] ?? map['teacherId'] ?? '',
-      createdByUserName: map['createdByUserName'] ?? map['teacherName'],
-      classId: map['classId'] ?? '',
-      semesterId: map['semesterId'] ?? '',
-      questions: parsedQuestions,
-      status: map['status'] ?? 'active',
-      durationMinutes: (map['durationMinutes'] is int) ? map['durationMinutes'] as int : int.tryParse(map['durationMinutes']?.toString() ?? '') ?? 30,
-      createdAt: map['createdAt'] is Timestamp
-          ? (map['createdAt'] as Timestamp).toDate()
-          : DateTime.tryParse(map['createdAt'] ?? '') ?? DateTime.now(),
+  factory QuizQuestion.fromMap(Map<String, dynamic> map) {
+    return QuizQuestion(
+      questionText: map['questionText'] ?? '',
+      options: List<String>.from(map['options'] ?? []),
+      correctAnswerIndex: map['correctAnswerIndex'] ?? 0,
     );
   }
 
-  Map<String, dynamic> toMap() => {
-    'title': title,
-    'createdByUserId': createdByUserId,
-    'createdByUserName': createdByUserName,
-    'classId': classId,
-    'semesterId': semesterId,
-    'questions': questions,
-    'status': status,
-    'durationMinutes': durationMinutes,
-    'createdAt': createdAt.toIso8601String(),
-  };
+  Map<String, dynamic> toMap() {
+    return {
+      'questionText': questionText,
+      'options': options,
+      'correctAnswerIndex': correctAnswerIndex,
+    };
+  }
+
+  QuizQuestion copyWith({
+    String? questionText,
+    List<String>? options,
+    int? correctAnswerIndex,
+  }) {
+    return QuizQuestion(
+      questionText: questionText ?? this.questionText,
+      options: options ?? this.options,
+      correctAnswerIndex: correctAnswerIndex ?? this.correctAnswerIndex,
+    );
+  }
+}
+
+class QuizModel {
+  final String id;
+  final String title;
+  final String description;
+  final String createdByUserId;  // who created (teacher/admin)
+  final String? classId;
+  final List<QuizQuestion> questions;
+  final int timeLimitMinutes;
+  final DateTime createdAt;
+  final bool archived;
+
+  QuizModel({
+    required this.id,
+    required this.title,
+    required this.description,
+    required this.createdByUserId,
+    this.classId,
+    required this.questions,
+    this.timeLimitMinutes = 30,
+    required this.createdAt,
+    this.archived = false,
+  });
+
+  factory QuizModel.fromMap(Map<String, dynamic> map, String id) {
+    return QuizModel(
+      id: id,
+      title: map['title'] ?? '',
+      description: map['description'] ?? '',
+      createdByUserId: map['createdByUserId'] ?? '',
+      classId: map['classId'],
+      questions: (map['questions'] as List<dynamic>?)
+          ?.map((q) => QuizQuestion.fromMap(q as Map<String, dynamic>))
+          .toList() ?? [],
+      timeLimitMinutes: map['timeLimitMinutes'] ?? 30,
+      createdAt: (map['createdAt'] as Timestamp?)?.toDate() ?? DateTime.now(),
+      archived: map['archived'] ?? false,
+    );
+  }
+
+  Map<String, dynamic> toMap() {
+    return {
+      'title': title,
+      'description': description,
+      'createdByUserId': createdByUserId,
+      'classId': classId,
+      'questions': questions.map((q) => q.toMap()).toList(),
+      'timeLimitMinutes': timeLimitMinutes,
+      'createdAt': createdAt,
+      'archived': archived,
+    };
+  }
+
+  QuizModel copyWith({
+    String? id,
+    String? title,
+    String? description,
+    String? createdByUserId,
+    String? classId,
+    List<QuizQuestion>? questions,
+    int? timeLimitMinutes,
+    DateTime? createdAt,
+    bool? archived,
+  }) {
+    return QuizModel(
+      id: id ?? this.id,
+      title: title ?? this.title,
+      description: description ?? this.description,
+      createdByUserId: createdByUserId ?? this.createdByUserId,
+      classId: classId ?? this.classId,
+      questions: questions ?? this.questions,
+      timeLimitMinutes: timeLimitMinutes ?? this.timeLimitMinutes,
+      createdAt: createdAt ?? this.createdAt,
+      archived: archived ?? this.archived,
+    );
+  }
 }

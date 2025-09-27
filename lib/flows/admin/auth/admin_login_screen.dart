@@ -4,8 +4,7 @@ import 'package:scholar_path/core/app_colors.dart';
 import 'package:scholar_path/core/app_fonts.dart';
 import 'package:scholar_path/core/app_constants.dart';
 import 'package:scholar_path/core/routes/app_router.dart';
-import 'package:scholar_path/models/admin_model.dart';
-import 'package:scholar_path/services/admin_service.dart';
+import 'package:scholar_path/services/auth_service.dart';
 
 @RoutePage()
 class AdminLoginScreen extends StatefulWidget {
@@ -16,11 +15,13 @@ class AdminLoginScreen extends StatefulWidget {
 }
 
 class _AdminLoginScreenState extends State<AdminLoginScreen> {
-  final _adminIdController = TextEditingController();
   final _formKey = GlobalKey<FormState>();
-  final _adminService = AdminService();
+  final _emailController = TextEditingController();
+  final _passwordController = TextEditingController();
+  final AuthService _authService = AuthService();
 
   bool _isLoading = false;
+  bool _obscurePassword = true;
 
   Future<void> _login() async {
     if (!_formKey.currentState!.validate()) return;
@@ -28,17 +29,15 @@ class _AdminLoginScreenState extends State<AdminLoginScreen> {
     setState(() => _isLoading = true);
 
     try {
-      final adminId = _adminIdController.text.trim();
+      final email = _emailController.text.trim();
+      final password = _passwordController.text.trim();
 
-      // ✅ Fetch admin by ID from Firestore
-      final Admin? admin = await _adminService.getAdmin(adminId);
+      final user = await _authService.signInAdmin(email, password);
 
-      if (admin != null) {
-        if (mounted) {
-          context.router.replace(const AdminDashboardRoute());
-        }
+      if (user != null && mounted) {
+        context.router.replace(const AdminDashboardRoute());
       } else {
-        _showError("Invalid Admin ID");
+        _showError("Invalid admin credentials.");
       }
     } catch (e) {
       _showError("Login failed: ${e.toString()}");
@@ -59,16 +58,20 @@ class _AdminLoginScreenState extends State<AdminLoginScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Admin Login'),
-        centerTitle: true,
-        backgroundColor: AppColors.primary,
-        elevation: AppConstants.appBarElevation,
-      ),
+      backgroundColor: AppColors.background,
       body: Center(
         child: SingleChildScrollView(
           padding: const EdgeInsets.all(AppConstants.screenPaddingLarge),
-          child: _buildLoginForm(),
+          child: Card(
+            elevation: 6,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(20),
+            ),
+            child: Padding(
+              padding: const EdgeInsets.all(AppConstants.screenPaddingLarge),
+              child: _buildLoginForm(),
+            ),
+          ),
         ),
       ),
     );
@@ -78,42 +81,99 @@ class _AdminLoginScreenState extends State<AdminLoginScreen> {
     return Form(
       key: _formKey,
       child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
+        mainAxisSize: MainAxisSize.min,
         children: [
           const Icon(
             Icons.admin_panel_settings_rounded,
-            size: 100,
+            size: 90,
             color: AppColors.primary,
           ),
           const SizedBox(height: AppConstants.itemSpacing),
           Text(
-            'Welcome Admin!',
-            textAlign: TextAlign.center,
+            'Admin Login',
             style: AppFonts.displayMedium.copyWith(color: AppColors.primary),
           ),
           const SizedBox(height: AppConstants.smallSpacing),
           Text(
-            'Enter your Admin ID to continue',
-            textAlign: TextAlign.center,
+            'Sign in with your admin account',
             style: AppFonts.bodyMedium.copyWith(color: AppColors.textSecondary),
           ),
           const SizedBox(height: AppConstants.screenPaddingLarge),
+
+          // Email
           TextFormField(
-            controller: _adminIdController,
+            controller: _emailController,
             decoration: const InputDecoration(
-              labelText: 'Admin ID',
-              prefixIcon: Icon(Icons.person, color: AppColors.primary),
+              labelText: 'Email',
+              prefixIcon: Icon(Icons.email, color: AppColors.primary),
             ),
+            keyboardType: TextInputType.emailAddress,
             validator: (value) =>
-            (value == null || value.isEmpty) ? 'Please enter Admin ID' : null,
+            (value == null || value.isEmpty) ? 'Please enter email' : null,
+          ),
+          const SizedBox(height: AppConstants.itemSpacing),
+
+          // Password
+          TextFormField(
+            controller: _passwordController,
+            obscureText: _obscurePassword,
+            decoration: InputDecoration(
+              labelText: 'Password',
+              prefixIcon: const Icon(Icons.lock, color: AppColors.primary),
+              suffixIcon: IconButton(
+                icon: Icon(
+                  _obscurePassword ? Icons.visibility_off : Icons.visibility,
+                  color: AppColors.textSecondary,
+                ),
+                onPressed: () =>
+                    setState(() => _obscurePassword = !_obscurePassword),
+              ),
+            ),
+            validator: (value) => (value == null || value.isEmpty)
+                ? 'Please enter password'
+                : null,
           ),
           const SizedBox(height: AppConstants.screenPaddingLarge),
-          ElevatedButton(
-            onPressed: _isLoading ? null : _login,
-            child: _isLoading
-                ? const CircularProgressIndicator(color: Colors.white)
-                : const Text('Login'),
+
+          // Login button
+          SizedBox(
+            width: double.infinity,
+            child: ElevatedButton(
+              onPressed: _isLoading ? null : _login,
+              style: ElevatedButton.styleFrom(
+                padding: const EdgeInsets.symmetric(vertical: 14),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12),
+                ),
+              ),
+              child: _isLoading
+                  ? const CircularProgressIndicator(color: Colors.white)
+                  : const Text('Login'),
+            ),
+          ),
+
+          // Add this after the Card widget
+          const SizedBox(height: 16),
+          OutlinedButton.icon(
+            onPressed: () {
+              context.router.pop(); // or navigate to student login
+            },
+            icon: const Icon(Icons.arrow_back, size: 18),
+            label: const Text(
+              'Not an admin? Go back',
+              style: AppFonts.bodyMedium,
+            ),
+            style: OutlinedButton.styleFrom(
+              foregroundColor: AppColors.textSecondary,
+              side: BorderSide(color: Colors.grey.shade300),
+              padding: const EdgeInsets.symmetric(
+                horizontal: 24,
+                vertical: 12,
+              ),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(12),
+              ),
+            ),
           ),
         ],
       ),

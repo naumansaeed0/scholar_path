@@ -1,240 +1,225 @@
-// import 'package:flutter/material.dart';
-// import 'package:scholar_path/core/app_colors.dart';
-// import 'package:scholar_path/core/routes/app_router.dart';
-// import 'package:scholar_path/core/validators.dart';
-// import 'package:scholar_path/widgets/custom_button.dart';
-// import 'package:scholar_path/widgets/custom_text_field.dart';
-// import 'package:auto_route/auto_route.dart';
-// import 'package:scholar_path/services/auth_service.dart';
-// import 'package:firebase_auth/firebase_auth.dart';
-//
-// @RoutePage()
-// class SignupScreen extends StatefulWidget {
-//   const SignupScreen({super.key});
-//
-//   @override
-//   State<SignupScreen> createState() => _SignupScreenState();
-// }
-//
-// class _SignupScreenState extends State<SignupScreen> {
-//   final _formKey = GlobalKey<FormState>();
-//
-//   final firstNameController = TextEditingController();
-//   final lastNameController = TextEditingController();
-//   final usernameController = TextEditingController();
-//   final emailController = TextEditingController();
-//   final passwordController = TextEditingController();
-//   final confirmPasswordController = TextEditingController();
-//
-//   bool _isLoading = false;
-//   final AuthService _authService = AuthService();
-//
-//   @override
-//   void dispose() {
-//     firstNameController.dispose();
-//     lastNameController.dispose();
-//     usernameController.dispose();
-//     emailController.dispose();
-//     passwordController.dispose();
-//     confirmPasswordController.dispose();
-//     super.dispose();
-//   }
-//
-//   void _handleSignUp() async {
-//     if (_formKey.currentState!.validate()) {
-//       setState(() => _isLoading = true);
-//
-//       try {
-//         final User? user = await _authService.signUp(
-//           email: emailController.text.trim(),
-//           password: passwordController.text.trim(),
-//           firstName: firstNameController.text.trim(),
-//           lastName: lastNameController.text.trim(),
-//           username: usernameController.text.trim(),
-//         );
-//
-//         if (mounted) {
-//           if (user != null) {
-//             ScaffoldMessenger.of(context).showSnackBar(
-//               const SnackBar(
-//                 content: Text('Account created successfully!'),
-//                 backgroundColor: Colors.green,
-//               ),
-//             );
-//             context.router.replaceAll([const DashboardRoute()]);
-//           } else {
-//             ScaffoldMessenger.of(context).showSnackBar(
-//               const SnackBar(content: Text('Sign up failed. Please try again.')),
-//             );
-//           }
-//         }
-//       } on FirebaseAuthException catch (e) {
-//         if (mounted) {
-//           String errorMessage = 'Sign up failed. ';
-//           if (e.code == 'weak-password') {
-//             errorMessage += 'The password provided is too weak.';
-//           } else if (e.code == 'email-already-in-use') {
-//             errorMessage += 'An account already exists for that email.';
-//           } else if (e.code == 'invalid-email') {
-//             errorMessage += 'The email address is not valid.';
-//           } else {
-//             errorMessage += e.message ?? 'An unknown error occurred.';
-//           }
-//           ScaffoldMessenger.of(context).showSnackBar(
-//             SnackBar(content: Text(errorMessage)),
-//           );
-//         }
-//       } catch (e) {
-//         if (mounted) {
-//           ScaffoldMessenger.of(context).showSnackBar(
-//             SnackBar(content: Text('Sign up failed: ${e.toString()}')),
-//           );
-//         }
-//       } finally {
-//         if (mounted) setState(() => _isLoading = false);
-//       }
-//     }
-//   }
-//
-//   @override
-//   Widget build(BuildContext context) {
-//     return Scaffold(
-//       appBar: AppBar(
-//         title: const Text('Create Your Account',
-//             style: TextStyle(fontWeight: FontWeight.bold)),
-//         centerTitle: true,
-//       ),
-//       body: GestureDetector(
-//         onTap: () => FocusScope.of(context).unfocus(),
-//         child: SingleChildScrollView(
-//           padding: const EdgeInsets.all(24),
-//           child: Form(
-//             key: _formKey,
-//             child: Column(
-//               crossAxisAlignment: CrossAxisAlignment.stretch,
-//               children: [
-//                 Image.asset(
-//                   'assets/images/scholar_path_signup.png',
-//                   height: 120,
-//                   fit: BoxFit.contain,
-//                 ),
-//                 const SizedBox(height: 32),
-//
-//                 const Text(
-//                   'Join ScholarPath Today!',
-//                   style: TextStyle(
-//                     fontSize: 26,
-//                     fontWeight: FontWeight.w800,
-//                     color: AppColors.textPrimary,
-//                   ),
-//                   textAlign: TextAlign.center,
-//                 ),
-//                 const SizedBox(height: 12),
-//                 const Text(
-//                   'Unlock your potential and embark on a learning adventure.',
-//                   style: TextStyle(
-//                     fontSize: 16,
-//                     color: Colors.grey,
-//                   ),
-//                   textAlign: TextAlign.center,
-//                 ),
-//                 const SizedBox(height: 40),
-//
-//                 // --- First Name ---
-//                 CustomTextField(
-//                   controller: firstNameController,
-//                   validator: Validators.validateRequired,
-//                   label: 'First Name',
-//                   hint: 'Enter your first name',
-//                   textInputAction: TextInputAction.next,
-//                 ),
-//                 const SizedBox(height: 20),
-//
-//                 // --- Last Name ---
-//                 CustomTextField(
-//                   controller: lastNameController,
-//                   validator: Validators.validateRequired,
-//                   label: 'Last Name',
-//                   hint: 'Enter your last name',
-//                   textInputAction: TextInputAction.next,
-//                 ),
-//                 const SizedBox(height: 20),
-//
-//                 // --- Username ---
-//                 CustomTextField(
-//                   controller: usernameController,
-//                   validator: Validators.validateRequired,
-//                   label: 'Username',
-//                   hint: 'Choose a username',
-//                   textInputAction: TextInputAction.next,
-//                 ),
-//                 const SizedBox(height: 20),
-//
-//                 // --- Email ---
-//                 CustomTextField(
-//                   controller: emailController,
-//                   keyboardType: TextInputType.emailAddress,
-//                   validator: Validators.validateEmail,
-//                   label: 'Email Address',
-//                   hint: 'Enter your email',
-//                   textInputAction: TextInputAction.next,
-//                 ),
-//                 const SizedBox(height: 20),
-//
-//                 // --- Password ---
-//                 CustomTextField(
-//                   controller: passwordController,
-//                   obscureText: true,
-//                   validator: Validators.validatePassword,
-//                   label: 'Password',
-//                   hint: 'Create a strong password',
-//                   textInputAction: TextInputAction.next,
-//                 ),
-//                 const SizedBox(height: 20),
-//
-//                 // --- Confirm Password ---
-//                 CustomTextField(
-//                   controller: confirmPasswordController,
-//                   obscureText: true,
-//                   validator: (value) => Validators.validateConfirmPassword(
-//                     value,
-//                     passwordController.text,
-//                   ),
-//                   label: 'Confirm Password',
-//                   hint: 'Re-enter your password',
-//                   textInputAction: TextInputAction.done,
-//                 ),
-//                 const SizedBox(height: 32),
-//
-//                 CustomButton(
-//                   text: _isLoading ? 'Signing Up...' : 'Sign Up',
-//                   onPressed: _isLoading ? null : _handleSignUp,
-//                 ),
-//                 const SizedBox(height: 20),
-//
-//                 Row(
-//                   mainAxisAlignment: MainAxisAlignment.center,
-//                   children: [
-//                     const Text("Already have an account?",
-//                         style: TextStyle(fontSize: 15)),
-//                     TextButton(
-//                       onPressed: () =>
-//                           context.router.push(const LoginRoute()),
-//                       child: const Text(
-//                         'Login',
-//                         style: TextStyle(
-//                           fontWeight: FontWeight.bold,
-//                           fontSize: 15,
-//                         ),
-//                       ),
-//                     ),
-//                   ],
-//                 ),
-//               ],
-//             ),
-//           ),
-//         ),
-//       ),
-//     );
-//   }
-// }
+import 'package:auto_route/auto_route.dart';
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:flutter/material.dart';
+import 'package:scholar_path/core/app_colors.dart';
+import 'package:scholar_path/core/app_constants.dart';
+import 'package:scholar_path/core/firebase_error_handler.dart';
+import 'package:scholar_path/core/routes/app_router.dart';
+import 'package:scholar_path/services/auth_service.dart';
+
+@RoutePage()
+class StudentSignupScreen extends StatefulWidget {
+  const StudentSignupScreen({super.key});
+
+  @override
+  State<StudentSignupScreen> createState() => _StudentSignupScreenState();
+}
+
+class _StudentSignupScreenState extends State<StudentSignupScreen> {
+  final _nameController = TextEditingController();
+  final _emailController = TextEditingController();
+  final _passwordController = TextEditingController();
+  final _formKey = GlobalKey<FormState>();
+  final AuthService _authService = AuthService();
+
+  bool _isLoading = false;
+  bool _showPassword = false;
+
+  @override
+  void dispose() {
+    _nameController.dispose();
+    _emailController.dispose();
+    _passwordController.dispose();
+    super.dispose();
+  }
+  Future<void> _signup() async {
+    if (!_formKey.currentState!.validate()) return;
+    setState(() => _isLoading = true); // 1. Start loading
+
+    try {
+      final user = await _authService.signUpStudent(
+        email: _emailController.text.trim(),
+        password: _passwordController.text.trim(),
+        name: _nameController.text.trim(),
+      );
+
+      if (user != null && mounted) {
+        // --- FIX STARTS HERE ---
+        // 2. SUCCESS: Turn off loading state and THEN navigate.
+        // It's safer to ensure _isLoading is false before disposing the widget.
+        setState(() => _isLoading = false);
+        print("if this is showing then it worked fine the signup screen is ok and the next line is navigating to dashboard ");
+        context.router.replace(const DashboardRoute());
+        // --- FIX ENDS HERE ---
+      } else {
+        // If user is null (unexpectedly), show the error and turn off loading.
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Signup failed')),
+        );
+        // Ensure loading is stopped even in this failure case
+        if (mounted) setState(() => _isLoading = false);
+      }
+    } on FirebaseAuthException catch (e) {
+      // 3. ERROR: Handle error and turn off loading
+      if (mounted) {
+        final msg = FirebaseErrorHandler.getMessage(e.code);
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg)));
+        setState(() => _isLoading = false); // <--- Add setState here
+      }
+    } catch (_) {
+      // 4. UNEXPECTED ERROR: Handle error and turn off loading
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text("Unexpected error. Please try again.")),
+        );
+        setState(() => _isLoading = false); // <--- Add setState here
+      }
+    }
+    // Remove the original finally block since we handled the state update in all paths.
+    // The original finally was the source of the bug in the success path.
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      body: SafeArea(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.symmetric(
+            horizontal: AppConstants.screenPaddingLarge,
+            vertical: 48.0,
+          ),
+          child: Column(
+            children: [
+              const SizedBox(height: 50),
+              const Text(
+                'Create Account',
+                style: TextStyle(
+                  fontSize: 32,
+                  fontWeight: FontWeight.bold,
+                  color: AppColors.primary,
+                ),
+              ),
+              const SizedBox(height: 8),
+              Text(
+                'Sign up as a student',
+                style: TextStyle(fontSize: 16, color: Colors.grey[600]),
+              ),
+              const SizedBox(height: 48),
+
+              Form(
+                key: _formKey,
+                child: Column(
+                  children: [
+                    TextFormField(
+                      controller: _nameController,
+                      decoration: _inputDecoration(
+                        labelText: 'Full Name',
+                        icon: Icons.person,
+                      ),
+                      validator: (v) =>
+                      v == null || v.isEmpty ? 'Name is required' : null,
+                    ),
+                    const SizedBox(height: 24),
+                    TextFormField(
+                      controller: _emailController,
+                      keyboardType: TextInputType.emailAddress,
+                      decoration: _inputDecoration(
+                        labelText: 'Email',
+                        icon: Icons.email,
+                      ),
+                      validator: (v) {
+                        if (v == null || v.isEmpty) return 'Email is required';
+                        if (!v.contains('@')) return 'Enter a valid email';
+                        return null;
+                      },
+                    ),
+                    const SizedBox(height: 24),
+                    TextFormField(
+                      controller: _passwordController,
+                      obscureText: !_showPassword,
+                      decoration: _inputDecoration(
+                        labelText: 'Password',
+                        icon: Icons.lock,
+                        suffixIcon: IconButton(
+                          icon: Icon(
+                            _showPassword
+                                ? Icons.visibility
+                                : Icons.visibility_off,
+                          ),
+                          onPressed: () =>
+                              setState(() => _showPassword = !_showPassword),
+                        ),
+                      ),
+                      validator: (v) {
+                        if (v == null || v.isEmpty) {
+                          return 'Password is required';
+                        }
+                        if (v.length < 6) {
+                          return 'Password must be at least 6 characters';
+                        }
+                        return null;
+                      },
+                    ),
+                  ],
+                ),
+              ),
+
+              const SizedBox(height: 48),
+
+              ElevatedButton(
+                onPressed: _isLoading ? null : _signup,
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: AppColors.primary,
+                  minimumSize: const Size(double.infinity, AppConstants.buttonHeight),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(AppConstants.buttonRadius),
+                  ),
+                ),
+                child: _isLoading
+                    ? const CircularProgressIndicator(color: Colors.white)
+                    : const Text(
+                  'Sign Up',
+                  style: TextStyle(
+                    fontSize: 18,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+              ),
+
+              const SizedBox(height: 16),
+
+              TextButton(
+                onPressed: () => context.router.push(const StudentLoginRoute()),
+                child: const Text("Already have an account? Login"),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  InputDecoration _inputDecoration({
+    required String labelText,
+    required IconData icon,
+    Widget? suffixIcon,
+  }) {
+    return InputDecoration(
+      labelText: labelText,
+      border: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(AppConstants.radius),
+      ),
+      prefixIcon: Icon(icon, color: AppColors.primary),
+      suffixIcon: suffixIcon,
+    );
+  }
+}
+
+
+
+
+
+
+
+
+

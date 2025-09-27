@@ -1,15 +1,17 @@
+// lib/flows/admin/teacher/add_teacher_screen.dart
+
 import 'package:auto_route/auto_route.dart';
 import 'package:flutter/material.dart';
+import 'package:scholar_path/core/routes/app_router.dart';
+import 'package:scholar_path/services/auth_service.dart';
 import 'package:scholar_path/core/app_colors.dart';
-import 'package:scholar_path/models/teacher_model.dart';
-import 'package:scholar_path/services/teacher_service.dart';
-import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:scholar_path/core/app_constants.dart';
+import 'package:scholar_path/core/app_fonts.dart';
+import 'package:scholar_path/core/validators.dart';
 
 @RoutePage()
 class AddTeacherScreen extends StatefulWidget {
-  final String? teacherId;
-
-  const AddTeacherScreen({super.key, @PathParam('teacherId') this.teacherId});
+  const AddTeacherScreen({super.key});
 
   @override
   State<AddTeacherScreen> createState() => _AddTeacherScreenState();
@@ -17,260 +19,222 @@ class AddTeacherScreen extends StatefulWidget {
 
 class _AddTeacherScreenState extends State<AddTeacherScreen> {
   final _formKey = GlobalKey<FormState>();
-  final _nameController = TextEditingController();
-  final _emailController = TextEditingController();
-  final _specializationController = TextEditingController();
-  String? _selectedClassId;
+  final AuthService _authService = AuthService();
+
+  final TextEditingController _nameController = TextEditingController();
+  final TextEditingController _emailController = TextEditingController();
+  final TextEditingController _passwordController = TextEditingController();
+  final TextEditingController _profileImageController = TextEditingController();
+
   bool _isLoading = false;
+  bool _obscurePassword = true;
 
-  final TeacherService _teacherService = TeacherService();
-
-  @override
-  void initState() {
-    super.initState();
-    if (widget.teacherId != null) {
-      _loadTeacherData();
-    }
-  }
-
-  @override
-  void dispose() {
-    _nameController.dispose();
-    _emailController.dispose();
-    _specializationController.dispose();
-    super.dispose();
-  }
-
-  Future<void> _loadTeacherData() async {
-    setState(() => _isLoading = true);
-    final teacher = await _teacherService.getTeacher(widget.teacherId!);
-    if (teacher != null) {
-      _nameController.text = teacher.name;
-      _emailController.text = teacher.email;
-      _specializationController.text =
-          teacher.toMap()['specialization'] ?? ''; // fallback
-      if (teacher.classIds.isNotEmpty) {
-        _selectedClassId = teacher.classIds.first;
-      }
-    }
-    setState(() => _isLoading = false);
-  }
-
-  Future<void> _saveTeacher() async {
+  Future<void> _addTeacher() async {
     if (!_formKey.currentState!.validate()) return;
+
     setState(() => _isLoading = true);
 
-    final now = DateTime.now();
-
-    if (widget.teacherId == null) {
-      // create new
-      final teacher = Teacher(
-        id: FirebaseFirestore.instance.collection('teachers').doc().id,
-        name: _nameController.text.trim(),
+    try {
+      final user = await _authService.signUpTeacher(
         email: _emailController.text.trim(),
-        role: 'teacher',
-        classIds: _selectedClassId != null ? [_selectedClassId!] : [],
-        semesterIds: const [],
-        createdQuizzes: const [],
-        uploadedMaterials: const [],
-        profilePictureUrl: null,
-        createdAt: now,
+        password: _passwordController.text.trim(),
+        name: _nameController.text.trim(),
+        profileImageUrl: _profileImageController.text.trim().isEmpty
+            ? null
+            : _profileImageController.text.trim(),
       );
-      await _teacherService.addTeacher(teacher);
-    } else {
-      // update existing
-      await _teacherService.updateTeacher(widget.teacherId!, {
-        'name': _nameController.text.trim(),
-        'email': _emailController.text.trim(),
-        'specialization': _specializationController.text.trim(),
-        'classIds': _selectedClassId != null ? [_selectedClassId!] : [],
-      });
-    }
 
-    setState(() => _isLoading = false);
-    if (mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(widget.teacherId == null
-              ? 'Teacher added successfully'
-              : 'Teacher updated successfully'),
-          backgroundColor: Colors.green,
-          behavior: SnackBarBehavior.floating,
-        ),
-      );
-      context.router.pop();
+      if (user != null && mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text("Teacher added successfully"),
+            backgroundColor: Colors.green,
+          ),
+        );
+        context.router.pop();
+        context.router.pop();
+        context.router.push(const TeacherListRoute());
+      } else {
+        _showError("Failed to create teacher account. Please check the email and password.");
+      }
+    } catch (e) {
+      _showError("Error creating teacher: ${e.toString()}");
+    } finally {
+      if (mounted) setState(() => _isLoading = false);
     }
+  }
+
+  void _showError(String message) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(message),
+        backgroundColor: Colors.red,
+      ),
+    );
   }
 
   @override
   Widget build(BuildContext context) {
-    final isEditing = widget.teacherId != null;
-
     return Scaffold(
       appBar: AppBar(
-        title: Text(
-          isEditing ? 'Edit Teacher' : 'Add Teacher',
-          style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
-        ),
+        title: const Text("Add Teacher"),
         backgroundColor: AppColors.primary,
-        elevation: 4.0,
-        iconTheme: const IconThemeData(color: Colors.white),
+        foregroundColor: Colors.white,
       ),
-      body: _isLoading
-          ? const Center(child: CircularProgressIndicator(color: AppColors.primary))
-          : SingleChildScrollView(
-        padding: const EdgeInsets.all(24.0),
-        child: Form(
-          key: _formKey,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Text(
-                isEditing
-                    ? 'Modify teacher details'
-                    : 'Fill in the new teacher details',
-                style: const TextStyle(
-                    fontSize: 20,
-                    fontWeight: FontWeight.w600,
-                    color: Colors.black87),
-              ),
-              const SizedBox(height: 24),
-              TextFormField(
-                controller: _nameController,
-                decoration: _inputDecoration(
-                    'Teacher Name', 'e.g., Jane Doe', Icons.person_rounded),
-                validator: (value) =>
-                value == null || value.isEmpty ? 'Name is required' : null,
-              ),
-              const SizedBox(height: 16),
-              TextFormField(
-                controller: _emailController,
-                decoration: _inputDecoration(
-                    'Email', 'e.g., jane.doe@example.com', Icons.email_rounded),
-                keyboardType: TextInputType.emailAddress,
-                validator: (value) {
-                  if (value == null || value.isEmpty) return 'Email is required';
-                  if (!RegExp(r'^[^@]+@[^@]+\.[^@]+').hasMatch(value)) {
-                    return 'Enter a valid email';
-                  }
-                  return null;
-                },
-              ),
-              const SizedBox(height: 16),
-              TextFormField(
-                controller: _specializationController,
-                decoration: _inputDecoration('Specialization',
-                    'e.g., Computer Science', Icons.psychology_rounded),
-              ),
-              const SizedBox(height: 20),
-              const Text(
-                'Assign Class',
-                style: TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.w500,
-                    color: Colors.black87),
-              ),
-              const SizedBox(height: 8),
-              StreamBuilder<QuerySnapshot>(
-                stream: FirebaseFirestore.instance
-                    .collection('classes')
-                    .snapshots(),
-                builder: (context, snapshot) {
-                  if (snapshot.connectionState == ConnectionState.waiting) {
-                    return const Center(
-                        child:
-                        CircularProgressIndicator(color: AppColors.primary));
-                  }
-                  if (snapshot.hasError) {
-                    return const Text('Error loading classes',
-                        style: TextStyle(color: Colors.red));
-                  }
-                  if (!snapshot.hasData || snapshot.data!.docs.isEmpty) {
-                    return const Text('No classes found',
-                        style: TextStyle(color: Colors.black54));
-                  }
-
-                  final classes = snapshot.data!.docs;
-                  return DropdownButtonFormField<String>(
-                    value: _selectedClassId,
-                    decoration: _inputDecoration('Select Class', null,
-                        Icons.school_rounded,
-                        isDropdown: true),
-                    items: [
-                      const DropdownMenuItem<String>(
-                        value: null,
-                        child: Text('No Class'),
-                      ),
-                      ...classes.map((doc) {
-                        final data = doc.data() as Map<String, dynamic>;
-                        return DropdownMenuItem(
-                          value: doc.id,
-                          child: Text(data['name'] ?? 'Unnamed'),
-                        );
-                      }),
-                    ],
-                    onChanged: (value) {
-                      setState(() {
-                        _selectedClassId = value;
-                      });
-                    },
-                  );
-                },
-              ),
-              const SizedBox(height: 32),
-              ElevatedButton(
-                onPressed: _saveTeacher,
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: AppColors.primary,
-                  padding: const EdgeInsets.symmetric(vertical: 16),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12),
+      body: SingleChildScrollView(
+        padding: const EdgeInsets.all(AppConstants.screenPadding),
+        child: Card(
+          elevation: AppConstants.cardElevation,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(AppConstants.radiusLarge),
+          ),
+          child: Padding(
+            padding: const EdgeInsets.all(AppConstants.screenPadding),
+            child: Form(
+              key: _formKey,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  // Header
+                  Center(
+                    child: Column(
+                      children: [
+                        Icon(
+                          Icons.person_add_alt_1,
+                          size: 60,
+                          color: AppColors.primary.withOpacity(0.8),
+                        ),
+                        const SizedBox(height: AppConstants.mediumSpacing),
+                        Text(
+                          "Add New Teacher",
+                          style: AppFonts.headlineMedium.copyWith(
+                            color: AppColors.textPrimary,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                        const SizedBox(height: AppConstants.smallSpacing),
+                        Text(
+                          "Create a teacher account with Firebase Authentication",
+                          style: AppFonts.bodyMedium.copyWith(
+                            color: AppColors.textSecondary,
+                          ),
+                          textAlign: TextAlign.center,
+                        ),
+                      ],
+                    ),
                   ),
-                  elevation: 4,
-                ),
-                child: _isLoading
-                    ? const SizedBox(
-                  height: 20,
-                  width: 20,
-                  child: CircularProgressIndicator(
-                      color: Colors.white, strokeWidth: 2),
-                )
-                    : Text(
-                  isEditing ? 'Save Changes' : 'Add Teacher',
-                  style: const TextStyle(
-                      fontSize: 18,
-                      fontWeight: FontWeight.bold,
-                      color: Colors.white),
-                ),
+                  const SizedBox(height: AppConstants.screenPaddingLarge),
+
+                  // Full Name
+                  TextFormField(
+                    controller: _nameController,
+                    decoration: const InputDecoration(
+                      labelText: "Full Name",
+                      prefixIcon: Icon(Icons.person, color: AppColors.primary),
+                      border: OutlineInputBorder(),
+                    ),
+                    validator: Validators.validateName,
+                  ),
+                  const SizedBox(height: AppConstants.itemSpacing),
+
+                  // Email
+                  TextFormField(
+                    controller: _emailController,
+                    decoration: const InputDecoration(
+                      labelText: "Email Address",
+                      prefixIcon: Icon(Icons.email, color: AppColors.primary),
+                      border: OutlineInputBorder(),
+                    ),
+                    keyboardType: TextInputType.emailAddress,
+                    validator: Validators.validateEmail,
+                  ),
+                  const SizedBox(height: AppConstants.itemSpacing),
+
+                  // Password
+                  TextFormField(
+                    controller: _passwordController,
+                    obscureText: _obscurePassword,
+                    decoration: InputDecoration(
+                      labelText: "Password",
+                      prefixIcon: const Icon(Icons.lock, color: AppColors.primary),
+                      border: const OutlineInputBorder(),
+                      suffixIcon: IconButton(
+                        icon: Icon(
+                          _obscurePassword ? Icons.visibility_off : Icons.visibility,
+                          color: AppColors.textSecondary,
+                        ),
+                        onPressed: () => setState(() => _obscurePassword = !_obscurePassword),
+                      ),
+                    ),
+                    validator: (value) {
+                      if (value == null || value.isEmpty) {
+                        return "Please enter a password";
+                      }
+                      if (value.length < 6) {
+                        return "Password must be at least 6 characters";
+                      }
+                      return null;
+                    },
+                  ),
+                  const SizedBox(height: AppConstants.itemSpacing),
+
+                  // Profile Image URL
+                  TextFormField(
+                    controller: _profileImageController,
+                    decoration: const InputDecoration(
+                      labelText: "Profile Image URL (Optional)",
+                      prefixIcon: Icon(Icons.image, color: AppColors.primary),
+                      border: OutlineInputBorder(),
+                    ),
+                  ),
+                  const SizedBox(height: AppConstants.screenPaddingLarge),
+
+                  // Submit button
+                  SizedBox(
+                    width: double.infinity,
+                    child: ElevatedButton.icon(
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: AppColors.primary,
+                        padding: const EdgeInsets.symmetric(vertical: 14),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(AppConstants.radiusSmall),
+                        ),
+                      ),
+                      icon: _isLoading
+                          ? const SizedBox(
+                              height: 20,
+                              width: 20,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2,
+                                valueColor: AlwaysStoppedAnimation<Color>(Colors.white),
+                              ),
+                            )
+                          : const Icon(Icons.save, color: Colors.white),
+                      label: Text(
+                        _isLoading ? "Creating Account..." : "Add Teacher",
+                        style: AppFonts.bodyLarge.copyWith(
+                          color: Colors.white,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                      onPressed: _isLoading ? null : _addTeacher,
+                    ),
+                  ),
+                ],
               ),
-            ],
+            ),
           ),
         ),
       ),
     );
   }
 
-  InputDecoration _inputDecoration(String labelText, String? hintText, IconData icon,
-      {bool isDropdown = false}) {
-    return InputDecoration(
-      labelText: labelText,
-      hintText: hintText,
-      border: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(12),
-        borderSide: BorderSide.none,
-      ),
-      enabledBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(12),
-        borderSide: BorderSide.none,
-      ),
-      focusedBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(12),
-        borderSide: const BorderSide(color: AppColors.primary, width: 2),
-      ),
-      filled: true,
-      fillColor: isDropdown ? Colors.white : Colors.grey[100],
-      prefixIcon: Icon(icon, color: AppColors.primary),
-      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-    );
+  @override
+  void dispose() {
+    _nameController.dispose();
+    _emailController.dispose();
+    _passwordController.dispose();
+    _profileImageController.dispose();
+    super.dispose();
   }
 }
