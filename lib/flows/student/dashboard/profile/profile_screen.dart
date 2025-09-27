@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:scholar_path/flows/student/widgets/action_card.dart';
-import 'package:scholar_path/view_models/dashboard_view_model.dart';
+import 'package:scholar_path/flows/student/view_models/dashboard_view_model.dart';
 import 'package:scholar_path/core/app_constants.dart';
 import 'package:scholar_path/core/app_colors.dart';
 import 'package:auto_route/auto_route.dart';
@@ -16,8 +16,13 @@ class ProfileScreen extends StatelessWidget {
     final student = dashboardVM.currentStudent;
 
     if (student == null) {
-      return const Scaffold(
-        body: Center(child: CircularProgressIndicator()),
+      return Scaffold(
+        appBar: AppBar(
+          title: const Text('Profile'),
+          backgroundColor: AppColors.primary,
+          centerTitle: true,
+        ),
+        body: const Center(child: Text('Loading your profile...')),
       );
     }
 

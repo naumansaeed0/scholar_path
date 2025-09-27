@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'core/app_theme.dart';
 import 'core/routes/app_router.dart';
-import 'view_models/dashboard_view_model.dart';
+import 'flows/student/view_models/dashboard_view_model.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'firebase_options.dart';
 

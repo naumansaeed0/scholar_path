@@ -1,5 +1,9 @@
 import 'package:auto_route/auto_route.dart';
 import 'package:flutter/cupertino.dart';
+// ---------------- COMMON ----------------
+import 'package:scholar_path/flows/common/splash_screen.dart';
+import 'package:scholar_path/flows/common/onboarding_screen.dart';
+import 'package:scholar_path/flows/common/role_selection_screen.dart';
 
 // ---------------- ADMIN ----------------
 import 'package:scholar_path/flows/admin/settings/admin_settings_screen.dart';
@@ -15,9 +19,10 @@ import 'package:scholar_path/flows/admin/teacher/teacher_list_screen.dart';
 
 // ---------------- STUDENT ----------------
 
+// ---------------- STUDENT AUTH ----------------
 import 'package:scholar_path/flows/student/auth/login_screen.dart';
-import 'package:scholar_path/flows/student/auth/reset_password_screen.dart';
 import 'package:scholar_path/flows/student/auth/signup_screen.dart';
+import 'package:scholar_path/flows/student/auth/reset_password_screen.dart';
 import 'package:scholar_path/flows/student/dashboard/dashboard_screen/dashboard_screen.dart';
 import 'package:scholar_path/flows/student/profile_screens/settings/settings_screen.dart';
 import 'package:scholar_path/flows/student/quizzes/quiz_question_screen.dart';
@@ -44,6 +49,10 @@ part 'app_router.gr.dart';
 class AppRouter extends RootStackRouter {
   @override
   List<AutoRoute> get routes => [
+    // ---------------- CORE FLOW ----------------
+    AutoRoute(page: SplashRoute.page, initial: true),
+    AutoRoute(page: OnboardingRoute.page),
+    AutoRoute(page: RoleSelectionRoute.page),
     // ---------------- ADMIN ONLY ----------------
     AutoRoute(page: AdminLoginRoute.page, ),
     AutoRoute(page: AdminDashboardRoute.page),
@@ -57,6 +66,9 @@ class AppRouter extends RootStackRouter {
 
     // ---------------- STUDENT ----------------
     AutoRoute(page: DashboardRoute.page,),
+    AutoRoute(page: LoginRoute.page),
+    AutoRoute(page: SignupRoute.page),
+    AutoRoute(page: ResetPasswordRoute.page),
     AutoRoute(page: UploadMaterialRoute.page),
     AutoRoute(page: MaterialViewerRoute.page),
     AutoRoute(page: QuizQuestionRoute.page),
@@ -64,7 +76,7 @@ class AppRouter extends RootStackRouter {
     AutoRoute(page: SettingsRoute.page),
 
     // ---------------- TEACHER ----------------
-    AutoRoute(page: TeacherLoginRoute.page,initial: true),
+    AutoRoute(page: TeacherLoginRoute.page),
     AutoRoute(page: TeacherDashboardRoute.page),
     AutoRoute(page: AddStudentRoute.page),
     AutoRoute(page: StudentListTeacherRoute.page),

@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-import 'package:scholar_path/view_models/dashboard_view_model.dart';
+import 'package:scholar_path/flows/student/view_models/dashboard_view_model.dart';
 import 'package:scholar_path/models/quiz_model.dart';
 import 'package:scholar_path/services/quiz_service.dart';
 import 'package:scholar_path/core/routes/app_router.dart';
@@ -18,8 +18,24 @@ class QuizListScreen extends StatelessWidget {
     final student = dashboardVM.currentStudent;
 
     if (student == null) {
-      return const Scaffold(
-        body: Center(child: CircularProgressIndicator()),
+      return Scaffold(
+        appBar: AppBar(
+          title: const Text('Quizzes'),
+          centerTitle: true,
+          backgroundColor: AppColors.primary,
+        ),
+        body: const Center(child: Text('Loading your profile...')),
+      );
+    }
+
+    if (student.classIds.isEmpty) {
+      return Scaffold(
+        appBar: AppBar(
+          title: const Text('Quizzes'),
+          centerTitle: true,
+          backgroundColor: AppColors.primary,
+        ),
+        body: const Center(child: Text('No classes assigned yet.')),
       );
     }
 

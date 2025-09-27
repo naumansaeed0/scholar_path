@@ -1,4 +1,4 @@
-import 'package:scholar_path/models/student_model.dart';
+ import 'package:scholar_path/models/student_model.dart';
 import 'package:scholar_path/repositories/student_repository.dart';
 
 class StudentService {

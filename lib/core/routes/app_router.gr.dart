@@ -17,7 +17,6 @@ class AddClassRoute extends PageRouteInfo<AddClassRouteArgs> {
       : super(
           AddClassRoute.name,
           args: AddClassRouteArgs(key: key, classId: classId),
-          rawPathParams: {'classId': classId},
           initialChildren: children,
         );
 
@@ -26,10 +25,8 @@ class AddClassRoute extends PageRouteInfo<AddClassRouteArgs> {
   static PageInfo page = PageInfo(
     name,
     builder: (data) {
-      final pathParams = data.inheritedPathParams;
       final args = data.argsAs<AddClassRouteArgs>(
-        orElse: () =>
-            AddClassRouteArgs(classId: pathParams.optString('classId')),
+        orElse: () => const AddClassRouteArgs(),
       );
       return AddClassScreen(key: args.key, classId: args.classId);
     },
@@ -399,6 +396,22 @@ class LibraryRoute extends PageRouteInfo<void> {
 }
 
 /// generated route for
+/// [LoginScreen]
+class LoginRoute extends PageRouteInfo<void> {
+  const LoginRoute({List<PageRouteInfo>? children})
+      : super(LoginRoute.name, initialChildren: children);
+
+  static const String name = 'LoginRoute';
+
+  static PageInfo page = PageInfo(
+    name,
+    builder: (data) {
+      return const LoginScreen();
+    },
+  );
+}
+
+/// generated route for
 /// [MaterialListScreen]
 class MaterialListRoute extends PageRouteInfo<void> {
   const MaterialListRoute({List<PageRouteInfo>? children})
@@ -459,6 +472,22 @@ class MaterialViewerRouteArgs {
 
   @override
   int get hashCode => key.hashCode ^ file.hashCode;
+}
+
+/// generated route for
+/// [OnboardingScreen]
+class OnboardingRoute extends PageRouteInfo<void> {
+  const OnboardingRoute({List<PageRouteInfo>? children})
+      : super(OnboardingRoute.name, initialChildren: children);
+
+  static const String name = 'OnboardingRoute';
+
+  static PageInfo page = PageInfo(
+    name,
+    builder: (data) {
+      return const OnboardingScreen();
+    },
+  );
 }
 
 /// generated route for
@@ -597,6 +626,38 @@ class QuizResultRouteArgs {
 }
 
 /// generated route for
+/// [ResetPasswordScreen]
+class ResetPasswordRoute extends PageRouteInfo<void> {
+  const ResetPasswordRoute({List<PageRouteInfo>? children})
+      : super(ResetPasswordRoute.name, initialChildren: children);
+
+  static const String name = 'ResetPasswordRoute';
+
+  static PageInfo page = PageInfo(
+    name,
+    builder: (data) {
+      return const ResetPasswordScreen();
+    },
+  );
+}
+
+/// generated route for
+/// [RoleSelectionScreen]
+class RoleSelectionRoute extends PageRouteInfo<void> {
+  const RoleSelectionRoute({List<PageRouteInfo>? children})
+      : super(RoleSelectionRoute.name, initialChildren: children);
+
+  static const String name = 'RoleSelectionRoute';
+
+  static PageInfo page = PageInfo(
+    name,
+    builder: (data) {
+      return const RoleSelectionScreen();
+    },
+  );
+}
+
+/// generated route for
 /// [SemesterListScreen]
 class SemesterListRoute extends PageRouteInfo<void> {
   const SemesterListRoute({List<PageRouteInfo>? children})
@@ -624,6 +685,38 @@ class SettingsRoute extends PageRouteInfo<void> {
     name,
     builder: (data) {
       return const SettingsScreen();
+    },
+  );
+}
+
+/// generated route for
+/// [SignupScreen]
+class SignupRoute extends PageRouteInfo<void> {
+  const SignupRoute({List<PageRouteInfo>? children})
+      : super(SignupRoute.name, initialChildren: children);
+
+  static const String name = 'SignupRoute';
+
+  static PageInfo page = PageInfo(
+    name,
+    builder: (data) {
+      return const SignupScreen();
+    },
+  );
+}
+
+/// generated route for
+/// [SplashScreen]
+class SplashRoute extends PageRouteInfo<void> {
+  const SplashRoute({List<PageRouteInfo>? children})
+      : super(SplashRoute.name, initialChildren: children);
+
+  static const String name = 'SplashRoute';
+
+  static PageInfo page = PageInfo(
+    name,
+    builder: (data) {
+      return const SplashScreen();
     },
   );
 }

@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:scholar_path/flows/student/study_materials/material_viewer_screen.dart';
 import 'package:scholar_path/flows/student/widgets/material_card.dart';
-import 'package:scholar_path/view_models/dashboard_view_model.dart';
+import 'package:scholar_path/flows/student/view_models/dashboard_view_model.dart';
 import 'package:scholar_path/core/app_colors.dart';
 import 'package:scholar_path/core/app_constants.dart';
 
@@ -15,8 +15,13 @@ class StudyMaterialScreen extends StatelessWidget {
     final student = dashboardVM.currentStudent;
 
     if (student == null) {
-      return const Scaffold(
-        body: Center(child: CircularProgressIndicator()),
+      return Scaffold(
+        appBar: AppBar(
+          title: const Text('Study Materials'),
+          centerTitle: true,
+          backgroundColor: AppColors.primary,
+        ),
+        body: const Center(child: Text('Loading your profile...')),
       );
     }
 
