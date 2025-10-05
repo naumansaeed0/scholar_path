@@ -2,6 +2,7 @@
 import 'package:auto_route/auto_route.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
+import 'package:scholar_path/flows/admin/widgets/class_card.dart';
 import 'package:scholar_path/services/class_service.dart';
 import 'package:scholar_path/services/semester_service.dart';
 import 'package:scholar_path/services/teacher_service.dart';
@@ -107,99 +108,17 @@ class ClassListScreen extends StatelessWidget {
                   final semesterName = snapshot.data![0] as String;
                   final teacherName = snapshot.data![1] as String;
                   
-                  return Card(
-                    elevation: AppConstants.cardElevation,
-                    margin: const EdgeInsets.only(bottom: AppConstants.itemSpacing),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(AppConstants.radiusLarge),
-                    ),
-                    child: ListTile(
-                      contentPadding: const EdgeInsets.all(AppConstants.itemSpacing),
-                      leading: CircleAvatar(
-                        backgroundColor: AppColors.primary.withOpacity(0.2),
-                        child: Icon(
-                          Icons.class_,
-                          color: AppColors.primary,
+                  return ClassCard(
+                    classData: classModel,
+                    semesterName: semesterName,
+                    teacherName: teacherName,
+                    onTap: () {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(
+                          content: Text("Class details for ${classModel.name}"),
                         ),
-                      ),
-                      title: Text(
-                        classModel.name,
-                        style: AppFonts.bodyLarge.copyWith(
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                      subtitle: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          const SizedBox(height: AppConstants.smallSpacing),
-                          Row(
-                            children: [
-                              Icon(
-                                Icons.school,
-                                size: 16,
-                                color: AppColors.textSecondary,
-                              ),
-                              const SizedBox(width: AppConstants.smallSpacing),
-                              Text(
-                                semesterName,
-                                style: AppFonts.bodyMedium.copyWith(
-                                  color: AppColors.textSecondary,
-                                ),
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: AppConstants.smallSpacing),
-                          Row(
-                            children: [
-                              Icon(
-                                Icons.person,
-                                size: 16,
-                                color: AppColors.textSecondary,
-                              ),
-                              const SizedBox(width: AppConstants.smallSpacing),
-                              Expanded(
-                                child: Text(
-                                  teacherName,
-                                  style: AppFonts.bodyMedium.copyWith(
-                                    color: AppColors.textSecondary,
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: AppConstants.smallSpacing),
-                          Row(
-                            children: [
-                              Icon(
-                                Icons.people,
-                                size: 16,
-                                color: AppColors.textSecondary,
-                              ),
-                              const SizedBox(width: AppConstants.smallSpacing),
-                              Text(
-                                "${classModel.studentIds.length} students",
-                                style: AppFonts.bodySmall.copyWith(
-                                  color: AppColors.textSecondary,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ],
-                      ),
-                      trailing: Icon(
-                        Icons.arrow_forward_ios,
-                        size: 16,
-                        color: AppColors.textSecondary,
-                      ),
-                      onTap: () {
-                        // TODO: Navigate to class detail screen
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          SnackBar(
-                            content: Text("Class details for ${classModel.name}"),
-                          ),
-                        );
-                      },
-                    ),
+                      );
+                    },
                   );
                 },
               );

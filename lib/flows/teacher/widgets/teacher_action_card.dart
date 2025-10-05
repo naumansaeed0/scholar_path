@@ -3,6 +3,7 @@ import 'package:scholar_path/core/app_colors.dart';
 import 'package:scholar_path/core/app_constants.dart';
 import 'package:scholar_path/core/app_fonts.dart';
 
+@Deprecated('Use AppActionCard from lib/widgets/common/app_action_card.dart')
 class TeacherActionCard extends StatelessWidget {
   final String title;
   final IconData icon;

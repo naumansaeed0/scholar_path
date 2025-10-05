@@ -22,16 +22,16 @@ import 'package:scholar_path/flows/admin/teacher/teacher_list_screen.dart';
 // ---------------- STUDENT ----------------
 import 'package:scholar_path/flows/student/classes/student_class_list_screen.dart';
 import 'package:scholar_path/flows/student/classes/student_class_detail_screen.dart';
+import 'package:scholar_path/flows/student/dashboard/profile/profile_screen.dart';
 import 'package:scholar_path/flows/student/materials/student_material_list_screen.dart';
 import 'package:scholar_path/flows/student/quizzes/student_quiz_list_screen.dart';
-import 'package:scholar_path/flows/student/settings/student_settings_screen.dart';
+// import 'package:scholar_path/flows/student/settings/student_settings_screen.dart';
 
 // ---------------- STUDENT AUTH ----------------
 import 'package:scholar_path/flows/student/auth/login_screen.dart';
 import 'package:scholar_path/flows/student/auth/signup_screen.dart';
 import 'package:scholar_path/flows/student/auth/reset_password_screen.dart';
 import 'package:scholar_path/flows/student/dashboard/dashboard_screen/dashboard_screen.dart';
-import 'package:scholar_path/flows/student/profile_screens/settings/settings_screen.dart';
 import 'package:scholar_path/flows/student/quizzes/quiz_question_screen.dart';
 import 'package:scholar_path/flows/student/quizzes/quiz_result_screen.dart';
 import 'package:scholar_path/flows/student/study_materials/material_viewer_screen.dart';
@@ -42,6 +42,7 @@ import 'package:scholar_path/flows/teacher/auth/teacher_login_screen.dart';
 import 'package:scholar_path/flows/teacher/dashboard/teacher_dashboard_screen.dart';
 import 'package:scholar_path/flows/teacher/classes/teacher_class_list_screen.dart';
 import 'package:scholar_path/flows/teacher/classes/teacher_class_detail_screen.dart';
+import 'package:scholar_path/flows/teacher/performance/student_performance_screen.dart';
 import 'package:scholar_path/flows/teacher/settings/teacher_settings_screen.dart';
 import 'package:scholar_path/flows/teacher/students/add_student_screen.dart';
 import 'package:scholar_path/flows/teacher/students/student_list_screen.dart';
@@ -50,8 +51,7 @@ import 'package:scholar_path/flows/teacher/materials/material_list_screen.dart';
 import 'package:scholar_path/flows/teacher/quizzes/add_quiz_screen.dart';
 import 'package:scholar_path/flows/teacher/quizzes/quiz_list_teacher_screen.dart';
 import 'package:scholar_path/flows/teacher/quizzes/teacher_quiz_detail_screen.dart';
-import 'package:scholar_path/flows/teacher/performance/student_performance_screen.dart';
-import 'package:scholar_path/flows/teacher/library/library_screen.dart';
+import 'package:scholar_path/flows/teacher/notifications/teacher_notifications_screen.dart';
 import 'package:scholar_path/models/material_model.dart';
 import 'package:scholar_path/models/quiz_model.dart';
 
@@ -83,17 +83,16 @@ class AppRouter extends RootStackRouter {
     AutoRoute(page: DashboardRoute.page,),
     AutoRoute(page: StudentLoginRoute.page),
     AutoRoute(page: StudentSignupRoute.page),
-    AutoRoute(page: sendPasswordResetEmailRoute.page),
+    AutoRoute(page: ResetPasswordRoute.page),
     AutoRoute(page: UploadMaterialRoute.page),
     AutoRoute(page: MaterialViewerRoute.page),
     AutoRoute(page: QuizQuestionRoute.page),
     AutoRoute(page: QuizResultRoute.page),
-    AutoRoute(page: SettingsRoute.page),
     AutoRoute(page: StudentClassListRoute.page),
     AutoRoute(page: StudentClassDetailRoute.page),
     AutoRoute(page: StudentMaterialListRoute.page),
     AutoRoute(page: StudentQuizListRoute.page),
-    AutoRoute(page: StudentSettingsRoute.page),
+    // Student settings are handled via dashboard Profile tab; route removed
 
     // ---------------- TEACHER ----------------
     AutoRoute(page: TeacherLoginRoute.page),
@@ -109,6 +108,6 @@ class AppRouter extends RootStackRouter {
     AutoRoute(page: QuizListTeacherRoute.page),
     AutoRoute(page: TeacherQuizDetailRoute.page),
     AutoRoute(page: StudentPerformanceRoute.page),
-    AutoRoute(page: LibraryRoute.page),
+    AutoRoute(page: TeacherNotificationsRoute.page),
   ];
 }

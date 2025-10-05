@@ -46,4 +46,27 @@ class Teacher {
       'archived': archived,
     };
   }
+
+  // 🔹 ADD THIS METHOD
+  Teacher copyWith({
+    String? id,
+    String? name,
+    String? email,
+    String? role,
+    String? profileImageUrl,
+    List<String>? classIds,
+    DateTime? joinedAt,
+    bool? archived,
+  }) {
+    return Teacher(
+      id: id ?? this.id,
+      name: name ?? this.name,
+      email: email ?? this.email,
+      role: role ?? this.role,
+      profileImageUrl: profileImageUrl ?? this.profileImageUrl,
+      classIds: classIds ?? this.classIds,
+      joinedAt: joinedAt ?? this.joinedAt,
+      archived: archived ?? this.archived,
+    );
+  }
 }

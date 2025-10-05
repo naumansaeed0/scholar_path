@@ -250,7 +250,7 @@ class _QuizResultScreenState extends State<QuizResultScreen>
                 const SizedBox(height: AppConstants.mediumSpacing),
                 OutlinedButton.icon(
                   onPressed: () {
-                    context.router.replaceAll([const DashboardRoute()]);
+                    context.router.replaceAll([DashboardRoute()]);
                   },
                   icon: const Icon(Icons.home),
                   label: const Text("Go to Dashboard"),

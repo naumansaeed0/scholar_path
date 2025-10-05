@@ -3,6 +3,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:scholar_path/core/app_colors.dart';
 import 'package:scholar_path/core/routes/app_router.dart';
+import 'package:scholar_path/core/app_fonts.dart';
 import 'package:scholar_path/models/material_model.dart';
 import 'package:scholar_path/services/material_service.dart';
 import 'package:scholar_path/flows/teacher/widgets/material_card.dart';
@@ -15,8 +16,9 @@ class MaterialListScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text("Manage Materials"),
+        title: const Text("Manage Materials", style: AppFonts.titleLarge),
         backgroundColor: AppColors.primary,
+        foregroundColor: Colors.white,
         actions: [
           IconButton(
             icon: const Icon(Icons.add),
@@ -52,7 +54,9 @@ class MaterialListScreen extends StatelessWidget {
                   doc.data() as Map<String, dynamic>, doc.id))
               .toList();
 
-          return ListView.builder(
+          return RefreshIndicator(
+            onRefresh: () async {},
+            child: ListView.builder(
             padding: const EdgeInsets.all(16),
             itemCount: materials.length,
             itemBuilder: (context, index) {
@@ -70,6 +74,7 @@ class MaterialListScreen extends StatelessWidget {
                 },
               );
             },
+            ),
           );
         },
       ),

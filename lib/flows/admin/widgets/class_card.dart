@@ -8,10 +8,14 @@ class ClassCard extends StatelessWidget {
   final ClassModel classData;
   final VoidCallback? onTap;
   final VoidCallback? onDelete;
+  final String semesterName;
+  final String teacherName;
 
   const ClassCard({
     super.key,
     required this.classData,
+    required this.semesterName,
+    required this.teacherName,
     this.onTap,
     this.onDelete,
   });
@@ -49,18 +53,18 @@ class ClassCard extends StatelessWidget {
                     const SizedBox(height: 6),
 
                     // Semester
-                    if (classData.semesterName.isNotEmpty)
+                    if (semesterName.isNotEmpty)
                       Text(
-                        'Semester: ${classData.semesterName}',
+                        'Semester: $semesterName',
                         style: AppFonts.bodyMedium,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                       ),
 
-                    // Teacher (currently shows ID, later you can resolve to teacher name)
-                    if (classData.teacherId.isNotEmpty)
+                    // Teacher
+                    if (teacherName.isNotEmpty)
                       Text(
-                        'Teacher: ${classData.teacherId}',
+                        'Teacher: $teacherName',
                         style: AppFonts.bodySmall,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
