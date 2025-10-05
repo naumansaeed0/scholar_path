@@ -46,7 +46,8 @@ class QuizModel {
   final String title;
   final String description;
   final String createdByUserId;  // who created (teacher/admin)
-  final String? classId;
+  final String? classId; // if set, class-scoped quiz
+  final String? ownerStudentId; // if set, personal quiz private to student
   final List<QuizQuestion> questions;
   final int timeLimitMinutes;
   final DateTime createdAt;
@@ -58,6 +59,7 @@ class QuizModel {
     required this.description,
     required this.createdByUserId,
     this.classId,
+    this.ownerStudentId,
     required this.questions,
     this.timeLimitMinutes = 30,
     required this.createdAt,
@@ -71,6 +73,7 @@ class QuizModel {
       description: map['description'] ?? '',
       createdByUserId: map['createdByUserId'] ?? '',
       classId: map['classId'],
+      ownerStudentId: map['ownerStudentId'],
       questions: (map['questions'] as List<dynamic>?)
           ?.map((q) => QuizQuestion.fromMap(q as Map<String, dynamic>))
           .toList() ?? [],
@@ -86,6 +89,7 @@ class QuizModel {
       'description': description,
       'createdByUserId': createdByUserId,
       'classId': classId,
+      'ownerStudentId': ownerStudentId,
       'questions': questions.map((q) => q.toMap()).toList(),
       'timeLimitMinutes': timeLimitMinutes,
       'createdAt': createdAt,
@@ -99,6 +103,7 @@ class QuizModel {
     String? description,
     String? createdByUserId,
     String? classId,
+    String? ownerStudentId,
     List<QuizQuestion>? questions,
     int? timeLimitMinutes,
     DateTime? createdAt,
@@ -110,6 +115,7 @@ class QuizModel {
       description: description ?? this.description,
       createdByUserId: createdByUserId ?? this.createdByUserId,
       classId: classId ?? this.classId,
+      ownerStudentId: ownerStudentId ?? this.ownerStudentId,
       questions: questions ?? this.questions,
       timeLimitMinutes: timeLimitMinutes ?? this.timeLimitMinutes,
       createdAt: createdAt ?? this.createdAt,

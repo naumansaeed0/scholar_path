@@ -290,18 +290,51 @@ class ClassListRoute extends PageRouteInfo<void> {
 
 /// generated route for
 /// [DashboardScreen]
-class DashboardRoute extends PageRouteInfo<void> {
-  const DashboardRoute({List<PageRouteInfo>? children})
-      : super(DashboardRoute.name, initialChildren: children);
+class DashboardRoute extends PageRouteInfo<DashboardRouteArgs> {
+  DashboardRoute({
+    Key? key,
+    int initialIndex = 0,
+    List<PageRouteInfo>? children,
+  }) : super(
+          DashboardRoute.name,
+          args: DashboardRouteArgs(key: key, initialIndex: initialIndex),
+          initialChildren: children,
+        );
 
   static const String name = 'DashboardRoute';
 
   static PageInfo page = PageInfo(
     name,
     builder: (data) {
-      return const DashboardScreen();
+      final args = data.argsAs<DashboardRouteArgs>(
+        orElse: () => const DashboardRouteArgs(),
+      );
+      return DashboardScreen(key: args.key, initialIndex: args.initialIndex);
     },
   );
+}
+
+class DashboardRouteArgs {
+  const DashboardRouteArgs({this.key, this.initialIndex = 0});
+
+  final Key? key;
+
+  final int initialIndex;
+
+  @override
+  String toString() {
+    return 'DashboardRouteArgs{key: $key, initialIndex: $initialIndex}';
+  }
+
+  @override
+  bool operator ==(Object other) {
+    if (identical(this, other)) return true;
+    if (other is! DashboardRouteArgs) return false;
+    return key == other.key && initialIndex == other.initialIndex;
+  }
+
+  @override
+  int get hashCode => key.hashCode ^ initialIndex.hashCode;
 }
 
 /// generated route for
@@ -354,22 +387,6 @@ class EditStudentRouteArgs {
 
   @override
   int get hashCode => key.hashCode ^ studentId.hashCode;
-}
-
-/// generated route for
-/// [LibraryScreen]
-class LibraryRoute extends PageRouteInfo<void> {
-  const LibraryRoute({List<PageRouteInfo>? children})
-      : super(LibraryRoute.name, initialChildren: children);
-
-  static const String name = 'LibraryRoute';
-
-  static PageInfo page = PageInfo(
-    name,
-    builder: (data) {
-      return const LibraryScreen();
-    },
-  );
 }
 
 /// generated route for
@@ -447,6 +464,22 @@ class OnboardingRoute extends PageRouteInfo<void> {
     name,
     builder: (data) {
       return const OnboardingScreen();
+    },
+  );
+}
+
+/// generated route for
+/// [ProfileScreen]
+class ProfileRoute extends PageRouteInfo<void> {
+  const ProfileRoute({List<PageRouteInfo>? children})
+      : super(ProfileRoute.name, initialChildren: children);
+
+  static const String name = 'ProfileRoute';
+
+  static PageInfo page = PageInfo(
+    name,
+    builder: (data) {
+      return const ProfileScreen();
     },
   );
 }
@@ -593,17 +626,17 @@ class QuizResultRouteArgs {
 }
 
 /// generated route for
-/// [sendPasswordResetEmailScreen]
-class sendPasswordResetEmailRoute extends PageRouteInfo<void> {
-  const sendPasswordResetEmailRoute({List<PageRouteInfo>? children})
-      : super(sendPasswordResetEmailRoute.name, initialChildren: children);
+/// [ResetPasswordScreen]
+class ResetPasswordRoute extends PageRouteInfo<void> {
+  const ResetPasswordRoute({List<PageRouteInfo>? children})
+      : super(ResetPasswordRoute.name, initialChildren: children);
 
-  static const String name = 'sendPasswordResetEmailRoute';
+  static const String name = 'ResetPasswordRoute';
 
   static PageInfo page = PageInfo(
     name,
     builder: (data) {
-      return const sendPasswordResetEmailScreen();
+      return const ResetPasswordScreen();
     },
   );
 }
@@ -636,22 +669,6 @@ class SemesterListRoute extends PageRouteInfo<void> {
     name,
     builder: (data) {
       return const SemesterListScreen();
-    },
-  );
-}
-
-/// generated route for
-/// [SettingsScreen]
-class SettingsRoute extends PageRouteInfo<void> {
-  const SettingsRoute({List<PageRouteInfo>? children})
-      : super(SettingsRoute.name, initialChildren: children);
-
-  static const String name = 'SettingsRoute';
-
-  static PageInfo page = PageInfo(
-    name,
-    builder: (data) {
-      return const SettingsScreen();
     },
   );
 }
@@ -951,22 +968,6 @@ class StudentQuizListRoute extends PageRouteInfo<void> {
 }
 
 /// generated route for
-/// [StudentSettingsScreen]
-class StudentSettingsRoute extends PageRouteInfo<void> {
-  const StudentSettingsRoute({List<PageRouteInfo>? children})
-      : super(StudentSettingsRoute.name, initialChildren: children);
-
-  static const String name = 'StudentSettingsRoute';
-
-  static PageInfo page = PageInfo(
-    name,
-    builder: (data) {
-      return const StudentSettingsScreen();
-    },
-  );
-}
-
-/// generated route for
 /// [StudentSignupScreen]
 class StudentSignupRoute extends PageRouteInfo<void> {
   const StudentSignupRoute({List<PageRouteInfo>? children})
@@ -1096,6 +1097,22 @@ class TeacherLoginRoute extends PageRouteInfo<void> {
     name,
     builder: (data) {
       return const TeacherLoginScreen();
+    },
+  );
+}
+
+/// generated route for
+/// [TeacherNotificationsScreen]
+class TeacherNotificationsRoute extends PageRouteInfo<void> {
+  const TeacherNotificationsRoute({List<PageRouteInfo>? children})
+      : super(TeacherNotificationsRoute.name, initialChildren: children);
+
+  static const String name = 'TeacherNotificationsRoute';
+
+  static PageInfo page = PageInfo(
+    name,
+    builder: (data) {
+      return const TeacherNotificationsScreen();
     },
   );
 }

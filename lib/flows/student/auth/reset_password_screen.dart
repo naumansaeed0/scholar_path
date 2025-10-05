@@ -5,18 +5,18 @@ import 'package:scholar_path/core/app_colors.dart';
 import 'package:scholar_path/core/firebase_error_handler.dart';
 import 'package:scholar_path/core/validators.dart';
 import 'package:scholar_path/services/auth_service.dart';
-import 'package:scholar_path/widgets/custom_button.dart';
-import 'package:scholar_path/widgets/custom_text_field.dart';
+import 'package:scholar_path/widgets/common/custom_button.dart';
+import 'package:scholar_path/widgets/common/custom_text_field.dart';
 
 @RoutePage()
-class sendPasswordResetEmailScreen extends StatefulWidget {
-  const sendPasswordResetEmailScreen({super.key});
+class ResetPasswordScreen extends StatefulWidget {
+  const ResetPasswordScreen({super.key});
 
   @override
-  State<sendPasswordResetEmailScreen> createState() => _sendPasswordResetEmailScreenState();
+  State<ResetPasswordScreen> createState() => _ResetPasswordScreenState();
 }
 
-class _sendPasswordResetEmailScreenState extends State<sendPasswordResetEmailScreen> {
+class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
   final emailController = TextEditingController();
   final _formKey = GlobalKey<FormState>();
   final AuthService _authService = AuthService();

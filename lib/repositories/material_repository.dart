@@ -34,7 +34,7 @@ class MaterialRepository {
 
   Future<List<MaterialModel>> getMaterialsByStudent(String studentId) async {
     final querySnapshot = await _materials
-        .where('studentId', isEqualTo: studentId)
+        .where('ownerStudentId', isEqualTo: studentId)
         .get();
     return querySnapshot.docs
         .map((doc) => MaterialModel.fromMap(doc.data() as Map<String, dynamic>, doc.id))

@@ -2,6 +2,7 @@
 import 'package:auto_route/auto_route.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
+import 'package:scholar_path/flows/admin/widgets/semester_card.dart';
 import 'package:scholar_path/models/semester_model.dart';
 import 'package:scholar_path/services/semester_service.dart';
 import 'package:scholar_path/services/class_service.dart';
@@ -91,81 +92,28 @@ class SemesterListScreen extends StatelessWidget {
                 future: _getClassCount(semester.id),
                 builder: (context, AsyncSnapshot<int> snapshot) {
                   final classCount = snapshot.data ?? 0;
-                  
-                  return Card(
-                    elevation: AppConstants.cardElevation,
-                    margin: const EdgeInsets.only(bottom: AppConstants.itemSpacing),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(AppConstants.radiusLarge),
-                    ),
-                    child: ListTile(
-                      contentPadding: const EdgeInsets.all(AppConstants.itemSpacing),
-                      leading: CircleAvatar(
-                        backgroundColor: AppColors.primary.withOpacity(0.2),
-                        child: Icon(
-                          Icons.school,
-                          color: AppColors.primary,
+
+                  String status;
+                  final now = DateTime.now();
+                  if (now.isBefore(semester.startDate)) {
+                    status = "Upcoming";
+                  } else if (now.isAfter(semester.endDate)) {
+                    status = "Completed";
+                  } else {
+                    status = "Active";
+                  }
+
+                  return SemesterCard(
+                    semester: semester,
+                    status: status,
+                    classCount: classCount,
+                    onTap: () {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(
+                          content: Text("Semester details for ${semester.name}"),
                         ),
-                      ),
-                      title: Text(
-                        semester.name,
-                        style: AppFonts.bodyLarge.copyWith(
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                      subtitle: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          const SizedBox(height: AppConstants.smallSpacing),
-                          Row(
-                            children: [
-                              Icon(
-                                Icons.calendar_today,
-                                size: 16,
-                                color: AppColors.textSecondary,
-                              ),
-                              const SizedBox(width: AppConstants.smallSpacing),
-                              Text(
-                                "${_formatDate(semester.startDate)} - ${_formatDate(semester.endDate)}",
-                                style: AppFonts.bodyMedium.copyWith(
-                                  color: AppColors.textSecondary,
-                                ),
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: AppConstants.smallSpacing),
-                          Row(
-                            children: [
-                              Icon(
-                                Icons.class_,
-                                size: 16,
-                                color: AppColors.textSecondary,
-                              ),
-                              const SizedBox(width: AppConstants.smallSpacing),
-                              Text(
-                                "$classCount classes",
-                                style: AppFonts.bodySmall.copyWith(
-                                  color: AppColors.textSecondary,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ],
-                      ),
-                      trailing: Icon(
-                        Icons.arrow_forward_ios,
-                        size: 16,
-                        color: AppColors.textSecondary,
-                      ),
-                      onTap: () {
-                        // TODO: Navigate to semester detail screen
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          SnackBar(
-                            content: Text("Semester details for ${semester.name}"),
-                          ),
-                        );
-                      },
-                    ),
+                      );
+                    },
                   );
                 },
               );

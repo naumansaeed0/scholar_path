@@ -14,3 +14,4 @@ class AppLogo extends StatelessWidget {
     );
   }
 }
+

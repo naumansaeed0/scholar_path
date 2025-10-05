@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:scholar_path/flows/student/widgets/dashboard_card.dart';
 import 'package:scholar_path/flows/student/view_models/dashboard_view_model.dart';
-import 'package:scholar_path/widgets/custom_button.dart';
+import 'package:scholar_path/widgets/common/custom_button.dart';
 import 'package:scholar_path/core/app_colors.dart';
 import 'package:scholar_path/core/app_constants.dart';
 

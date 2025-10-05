@@ -192,7 +192,7 @@ class _TeacherLoginScreenState extends State<TeacherLoginScreen> {
                 children: [
                   TextButton.icon(
                     onPressed: () {
-                      context.router.pop();
+                      context.router.replaceAll([const RoleSelectionRoute()]);
                     },
                     icon: const Icon(Icons.arrow_back, size: 16),
                     label: const Text(

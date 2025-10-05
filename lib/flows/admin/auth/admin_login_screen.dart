@@ -156,7 +156,7 @@ class _AdminLoginScreenState extends State<AdminLoginScreen> {
           const SizedBox(height: 16),
           OutlinedButton.icon(
             onPressed: () {
-              context.router.pop(); // or navigate to student login
+              context.router.replaceAll([const RoleSelectionRoute()]);
             },
             icon: const Icon(Icons.arrow_back, size: 18),
             label: const Text(

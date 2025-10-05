@@ -75,13 +75,14 @@ class _UploadMaterialScreenState extends State<UploadMaterialScreen> {
         return;
       }
 
-      // Construct MaterialModel
+      // Construct MaterialModel (private to student)
       final material = MaterialModel(
         id: '', // Firestore will generate
         title: titleController.text.trim(),
         description: descriptionController.text.trim(),
         uploadedByUserId: user.uid,
         uploaderRole: 'student',
+        ownerStudentId: user.uid,
         fileUrl: "https://drive.google.com/file/d/$driveFileId/view", // public link
         createdAt: DateTime.now(),
       );

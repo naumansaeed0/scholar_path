@@ -56,9 +56,9 @@ class MaterialService {
     return _materialsCollection.snapshots();
   }
 
-  /// Stream materials by student
+  /// Stream materials by student (private to student)
   Stream<QuerySnapshot> getMaterialsByStudentStream(String studentId) {
-    return _materialsCollection.where('uploadedByUserId', isEqualTo: studentId).snapshots();
+    return _materialsCollection.where('ownerStudentId', isEqualTo: studentId).snapshots();
   }
 
   /// Stream materials by class

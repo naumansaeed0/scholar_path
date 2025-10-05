@@ -49,7 +49,7 @@ class _StudentSignupScreenState extends State<StudentSignupScreen> {
         // It's safer to ensure _isLoading is false before disposing the widget.
         setState(() => _isLoading = false);
         print("if this is showing then it worked fine the signup screen is ok and the next line is navigating to dashboard ");
-        context.router.replace(const DashboardRoute());
+        context.router.replace(DashboardRoute());
         // --- FIX ENDS HERE ---
       } else {
         // If user is null (unexpectedly), show the error and turn off loading.
@@ -214,6 +214,7 @@ class _StudentSignupScreenState extends State<StudentSignupScreen> {
     );
   }
 }
+
 
 
 

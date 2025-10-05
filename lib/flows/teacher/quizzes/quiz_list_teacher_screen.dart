@@ -5,6 +5,7 @@ import 'package:scholar_path/core/app_colors.dart';
 import 'package:scholar_path/core/app_constants.dart';
 import 'package:scholar_path/core/app_fonts.dart';
 import 'package:scholar_path/core/routes/app_router.dart';
+import 'package:scholar_path/core/app_fonts.dart';
 import 'package:scholar_path/models/quiz_model.dart';
 import 'package:scholar_path/models/class_model.dart';
 import 'package:scholar_path/services/quiz_service.dart';
@@ -27,7 +28,7 @@ class QuizListTeacherScreen extends StatelessWidget {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text("Manage Quizzes"),
+        title: const Text("Manage Quizzes", style: AppFonts.titleLarge),
         backgroundColor: AppColors.primary,
         foregroundColor: Colors.white,
         actions: [
@@ -82,26 +83,29 @@ class QuizListTeacherScreen extends StatelessWidget {
               .map((doc) => QuizModel.fromMap(doc.data() as Map<String, dynamic>, doc.id))
               .toList();
 
-          return ListView.builder(
-            padding: const EdgeInsets.all(AppConstants.screenPadding),
-            itemCount: quizzes.length,
-            itemBuilder: (context, index) {
-              final quiz = quizzes[index];
-              return QuizCardTeacher(
-                quiz: quiz,
-                onEdit: () {
-                  context.router.push(
-                    AddQuizRoute(quizId: quiz.id),
-                  );
-                },
-                onDelete: () => _deleteQuiz(context, quiz),
-                onView: () {
-                  context.router.push(
-                    TeacherQuizDetailRoute(quizId: quiz.id),
-                  );
-                },
-              );
-            },
+          return RefreshIndicator(
+            onRefresh: () async {},
+            child: ListView.builder(
+              padding: const EdgeInsets.all(AppConstants.screenPadding),
+              itemCount: quizzes.length,
+              itemBuilder: (context, index) {
+                final quiz = quizzes[index];
+                return QuizCardTeacher(
+                  quiz: quiz,
+                  onEdit: () {
+                    context.router.push(
+                      AddQuizRoute(quizId: quiz.id),
+                    );
+                  },
+                  onDelete: () => _deleteQuiz(context, quiz),
+                  onView: () {
+                    context.router.push(
+                      TeacherQuizDetailRoute(quizId: quiz.id),
+                    );
+                  },
+                );
+              },
+            ),
           );
         },
       ),

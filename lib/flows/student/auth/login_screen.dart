@@ -42,7 +42,7 @@ class _StudentLoginScreenState extends State<StudentLoginScreen> {
       );
 
       if (user != null && mounted) {
-        context.router.replace(const DashboardRoute());
+        context.router.replace(DashboardRoute());
       } else {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(content: Text('Invalid credentials')),
@@ -183,7 +183,7 @@ class _StudentLoginScreenState extends State<StudentLoginScreen> {
                 children: [
                   TextButton.icon(
                     onPressed: () {
-                      context.router.pop();
+                      context.router.replaceAll([const RoleSelectionRoute()]);
                     },
                     icon: const Icon(Icons.arrow_back, size: 16),
                     label: const Text(
