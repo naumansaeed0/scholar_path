@@ -1,12 +1,16 @@
+// lib/flows/teacher/materials/material_list_screen.dart
+
 import 'package:auto_route/auto_route.dart';
-import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
-import 'package:scholar_path/core/app_colors.dart';
+import 'package:provider/provider.dart';
+import 'package:scholar_path/core/app_theme.dart';
 import 'package:scholar_path/core/routes/app_router.dart';
-import 'package:scholar_path/core/app_fonts.dart';
+import 'package:scholar_path/flows/admin/widgets/empty_state_widget.dart'; // Re-use admin widget
+import 'package:scholar_path/flows/student/widgets/loading_indicator.dart';
+import 'package:scholar_path/flows/student/widgets/material_card.dart';
 import 'package:scholar_path/models/material_model.dart';
 import 'package:scholar_path/services/material_service.dart';
-import 'package:scholar_path/flows/teacher/widgets/material_card.dart';
+import 'package:scholar_path/widgets/common_drawer.dart';
 
 @RoutePage()
 class MaterialListScreen extends StatelessWidget {
@@ -14,70 +18,124 @@ class MaterialListScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final materialService = context.read<MaterialService>();
+    final theme = Theme.of(context);
+
     return Scaffold(
       appBar: AppBar(
-        title: const Text("Manage Materials", style: AppFonts.titleLarge),
-        backgroundColor: AppColors.primary,
-        foregroundColor: Colors.white,
+
+        centerTitle: true,
+        title: const Text("Manage Materials"),
+
+        // Style from theme
         actions: [
           IconButton(
-            icon: const Icon(Icons.add),
+            icon: const Icon(Icons.add_circle_outline),
+            tooltip: 'Add Material',
             onPressed: () {
               context.router.push(AddMaterialRoute());
             },
           ),
         ],
       ),
-      body: StreamBuilder<QuerySnapshot>(
-        stream: MaterialService().getAllMaterialsStream(),
+      drawer: const CommonDrawer(),
+      body: StreamBuilder<List<MaterialModel>>(
+        stream: materialService.getAllMaterialsStream(), // Use refactored stream
         builder: (context, snapshot) {
           if (snapshot.connectionState == ConnectionState.waiting) {
-            return const Center(child: CircularProgressIndicator());
+            return const LoadingIndicator();
           }
 
           if (snapshot.hasError) {
-            return Center(child: Text('Error: ${snapshot.error}'));
+            return Center(
+                child: Text('Error: ${snapshot.error}',
+                    style: theme.textTheme.bodyLarge
+                        ?.copyWith(color: theme.colorScheme.error)));
           }
 
-          if (!snapshot.hasData || snapshot.data!.docs.isEmpty) {
-            return const Center(
-              child: Text(
-                "No materials uploaded yet.\nTap + to add one.",
-                textAlign: TextAlign.center,
-                style: TextStyle(fontSize: 16, color: Colors.grey),
-              ),
+          final materials = snapshot.data ?? [];
+
+          if (materials.isEmpty) {
+            return const EmptyStateWidget(
+              message: "No materials uploaded yet.\nTap + to add one.",
+              icon: Icons.menu_book_outlined,
             );
           }
 
-          final materials = snapshot.data!.docs
-              .map((doc) => MaterialModel.fromMap(
-                  doc.data() as Map<String, dynamic>, doc.id))
-              .toList();
-
           return RefreshIndicator(
-            onRefresh: () async {},
-            child: ListView.builder(
-            padding: const EdgeInsets.all(16),
-            itemCount: materials.length,
-            itemBuilder: (context, index) {
-              final material = materials[index];
-
-              return MaterialCard(
-                material: material,
-                onEdit: () {
-                  context.router.push(
-                    AddMaterialRoute(materialId: material.id),
-                  );
-                },
-                onDelete: () async {
-                  await MaterialService().deleteMaterial(material.id);
-                },
-              );
+            onRefresh: () async {
+              // Streams refresh automatically, but this provides a manual way
+              // In a full app, you might trigger a re-fetch in a ViewModel
             },
+            child: ListView.builder(
+              padding: const EdgeInsets.all(AppConstants.screenPadding / 2),
+              itemCount: materials.length,
+              itemBuilder: (context, index) {
+                final material = materials[index];
+
+                return MaterialCard(
+                  title: material.title,
+                  subtitle: material.description,
+                  type: material.fileUrl?.split('.').last.toUpperCase(),
+                  onTap: () {
+                    // Navigate to viewer
+                    context.router.push(MaterialViewerRoute(file: material));
+                  },
+                  // Custom trailing for Edit/Delete
+                  trailing: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      IconButton(
+                        icon: Icon(Icons.edit_outlined, color: theme.colorScheme.primary),
+                        onPressed: () {
+                          context.router.push(AddMaterialRoute(materialId: material.id));
+                        },
+                        tooltip: "Edit",
+                      ),
+                      IconButton(
+                        icon: Icon(Icons.delete_outline, color: theme.colorScheme.error),
+                        onPressed: () => _deleteMaterial(context, materialService, material),
+                        tooltip: "Delete",
+                      ),
+                    ],
+                  ),
+                );
+              },
             ),
           );
         },
       ),
     );
+  }
+
+  Future<void> _deleteMaterial(BuildContext context, MaterialService service, MaterialModel material) async {
+    final bool? confirmed = await showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Confirm Deletion'),
+        content: Text('Are you sure you want to delete "${material.title}"?'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
+          ElevatedButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            style: ElevatedButton.styleFrom(backgroundColor: Theme.of(context).colorScheme.error),
+            child: Text('Delete', style: TextStyle(color: Theme.of(context).colorScheme.onError)),
+          ),
+        ],
+      ),
+    );
+
+    if (confirmed == true) {
+      try {
+        await service.deleteMaterial(material.id);
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Material deleted'), backgroundColor: AppColors.success),
+        );
+      } catch (e) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Error: $e'), backgroundColor: Theme.of(context).colorScheme.error),
+        );
+      }
+    }
   }
 }

@@ -1,15 +1,18 @@
+// lib/flows/teacher/materials/add_material_screen.dart
+
 import 'package:auto_route/auto_route.dart';
 import 'package:flutter/material.dart';
-import 'package:scholar_path/core/app_colors.dart';
-import 'package:scholar_path/core/app_constants.dart';
-import 'package:scholar_path/core/app_fonts.dart';
-import 'package:scholar_path/core/routes/app_router.dart';
+import 'package:provider/provider.dart';
+import 'package:scholar_path/core/app_theme.dart';
 import 'package:scholar_path/core/validators.dart';
-import 'package:scholar_path/models/material_model.dart';
+import 'package:scholar_path/flows/student/widgets/loading_indicator.dart';
 import 'package:scholar_path/models/class_model.dart';
-import 'package:scholar_path/services/material_service.dart';
-import 'package:scholar_path/services/class_service.dart';
+import 'package:scholar_path/models/material_model.dart';
 import 'package:scholar_path/services/auth_service.dart';
+import 'package:scholar_path/services/class_service.dart';
+import 'package:scholar_path/services/material_service.dart';
+import 'package:scholar_path/widgets/common/custom_button.dart';
+import 'package:scholar_path/widgets/common/custom_text_field.dart';
 import 'package:uuid/uuid.dart';
 
 @RoutePage()
@@ -18,7 +21,7 @@ class AddMaterialScreen extends StatefulWidget {
   final String? classId; // Optional class association
 
   const AddMaterialScreen({
-    super.key, 
+    super.key,
     this.materialId,
     this.classId,
   });
@@ -32,165 +35,168 @@ class _AddMaterialScreenState extends State<AddMaterialScreen> {
   final _titleController = TextEditingController();
   final _descriptionController = TextEditingController();
   final _fileUrlController = TextEditingController();
-  
-  final MaterialService _materialService = MaterialService();
-  final ClassService _classService = ClassService();
-  final AuthService _authService = AuthService();
-  
+
   MaterialModel? _editingMaterial;
   List<ClassModel> _teacherClasses = [];
-  ClassModel? _selectedClass;
-  bool _isLoading = false;
-  bool _loadingClasses = true;
+  ClassModel? _selectedClass; // This is nullable
+  bool _isLoadingData = true;
+  bool _isSaving = false;
+  String? _error;
 
   @override
   void initState() {
     super.initState();
-    _loadInitialData();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _loadInitialData();
+    });
   }
 
   Future<void> _loadInitialData() async {
+    if (!mounted) return;
+    setState(() => _isLoadingData = true);
+
     try {
-      // Load teacher's classes
-      final user = _authService.currentUser;
-      if (user != null) {
-        final classes = await _classService.getClassesByTeacher(user.uid);
+      final authService = context.read<AuthService>();
+      final classService = context.read<ClassService>();
+      final materialService = context.read<MaterialService>();
+
+      final user = authService.firebaseUser;
+      if (user == null) throw Exception("Not authenticated");
+
+      final results = await Future.wait([
+        classService.getClassesByTeacher(user.uid),
+        if (widget.materialId != null)
+          materialService.getMaterialByIdFuture(widget.materialId!)
+        else
+          Future.value(null),
+      ]);
+
+      final classes = results[0] as List<ClassModel>;
+      final material = results[1] as MaterialModel?;
+
+      if (mounted) {
         setState(() {
           _teacherClasses = classes;
-          _loadingClasses = false;
+
+          // --- FIX: Safely find the class ---
+          ClassModel? foundClass;
+          if (widget.classId != null && classes.isNotEmpty) {
+            try {
+              foundClass = classes.firstWhere((c) => c.id == widget.classId);
+            } catch (e) {
+              foundClass = null; // Not found
+            }
+          }
+          _selectedClass = foundClass;
+          // ---------------------------------
+
+          if (material != null) {
+            _editingMaterial = material;
+            _titleController.text = material.title;
+            _descriptionController.text = material.description;
+            _fileUrlController.text = material.fileUrl ?? '';
+
+            // --- FIX: Safely find the class for the material ---
+            if (material.classId != null && classes.isNotEmpty) {
+              try {
+                _selectedClass = classes.firstWhere((c) => c.id == material.classId);
+              } catch (e) {
+                _selectedClass = null; // Not found
+              }
+            }
+            // ---------------------------------
+          }
+          _isLoadingData = false;
         });
-        
-        // If classId is provided, select that class
-        if (widget.classId != null) {
-          _selectedClass = classes.firstWhere(
-            (c) => c.id == widget.classId,
-            orElse: () => classes.isNotEmpty ? classes.first : ClassModel(
-              id: '',
-              name: 'No Class',
-              semesterId: '',
-              teacherId: '',
-              studentIds: [],
-              quizIds: [],
-              materialIds: [],
-              createdAt: DateTime.now(),
-              archived: false,
-            ),
-          );
-        }
-      }
-      
-      // Load material data if editing
-      if (widget.materialId != null) {
-        await _loadMaterialData();
       }
     } catch (e) {
-      debugPrint("Error loading initial data: $e");
-      setState(() => _loadingClasses = false);
+      if (mounted) {
+        setState(() {
+          _isLoadingData = false;
+          _error = "Error loading data: $e";
+        });
+      }
     }
   }
 
-  Future<void> _loadMaterialData() async {
-    final material = await _materialService.getMaterial(widget.materialId!);
-    if (material != null) {
-      _editingMaterial = material;
-      _titleController.text = material.title;
-      _descriptionController.text = material.description;
-      _fileUrlController.text = material.fileUrl ?? '';
-      setState(() {});
-    }
-  }
 
   Future<void> _saveMaterial() async {
     if (!_formKey.currentState!.validate()) return;
     if (_selectedClass == null && _teacherClasses.isNotEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text("Please select a class"),
-          backgroundColor: Colors.red,
-        ),
-      );
+      _showFeedback("Please select a class", isError: true);
       return;
     }
 
-    setState(() => _isLoading = true);
+    setState(() => _isSaving = true);
 
     try {
-      final user = _authService.currentUser;
-      if (user == null) {
-        throw Exception("User not authenticated");
-      }
+      final materialService = context.read<MaterialService>();
+      final classService = context.read<ClassService>();
+      final authService = context.read<AuthService>();
+      final user = authService.firebaseUser;
+
+      if (user == null) throw Exception("User not authenticated");
 
       if (widget.materialId == null) {
-        // Creating new material
+        // Create New
         final newMaterial = MaterialModel(
           id: const Uuid().v4(),
           title: _titleController.text.trim(),
           description: _descriptionController.text.trim(),
-          fileUrl: _fileUrlController.text.trim().isEmpty 
-              ? null 
-              : _fileUrlController.text.trim(),
+          fileUrl: _fileUrlController.text.trim().isEmpty ? null : _fileUrlController.text.trim(),
           createdAt: DateTime.now(),
           uploadedByUserId: user.uid,
           uploaderRole: 'teacher',
+          classId: _selectedClass?.id,
         );
-        
-        await _materialService.addMaterial(newMaterial);
-        
-        // Add material to selected class if class is selected
+
+        await materialService.addMaterial(newMaterial);
+
         if (_selectedClass != null) {
           final updatedClass = _selectedClass!.copyWith(
             materialIds: [..._selectedClass!.materialIds, newMaterial.id],
           );
-          await _classService.updateClass(updatedClass);
+          await classService.updateClass(updatedClass);
         }
-        
-        if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text("Material added successfully"),
-              backgroundColor: Colors.green,
-            ),
-          );
-          context.router.pop();
-          context.router.pop();
-          context.router.push(const MaterialListRoute());
-        }
+
+        _showFeedback("Material added successfully", isError: false);
+
       } else {
-        // Updating existing material
+        // Update Existing
         final updatedMaterial = _editingMaterial!.copyWith(
           title: _titleController.text.trim(),
           description: _descriptionController.text.trim(),
-          fileUrl: _fileUrlController.text.trim().isEmpty 
-              ? null 
-              : _fileUrlController.text.trim(),
+          fileUrl: _fileUrlController.text.trim().isEmpty ? null : _fileUrlController.text.trim(),
+          classId: _selectedClass?.id,
         );
-        
-        await _materialService.updateMaterial(updatedMaterial);
-        
-        if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text("Material updated successfully"),
-              backgroundColor: Colors.green,
-            ),
-          );
-          context.router.pop();
-          context.router.pop();
-          context.router.push(const MaterialListRoute());
-        }
+
+        await materialService.updateMaterial(updatedMaterial);
+
+        // TODO: Add logic to update class linkages if class was changed
+
+        _showFeedback("Material updated successfully", isError: false);
       }
-    } catch (e) {
+
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text("Error: ${e.toString()}"),
-            backgroundColor: Colors.red,
-          ),
-        );
+        context.router.pop();
       }
+
+    } catch (e) {
+      _showFeedback("Error: ${e.toString()}", isError: true);
     } finally {
-      if (mounted) setState(() => _isLoading = false);
+      if (mounted) setState(() => _isSaving = false);
     }
+  }
+
+  void _showFeedback(String message, {required bool isError}) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(message),
+        backgroundColor: isError ? Theme.of(context).colorScheme.error : AppColors.success,
+        behavior: SnackBarBehavior.floating,
+      ),
+    );
   }
 
   @override
@@ -204,180 +210,128 @@ class _AddMaterialScreenState extends State<AddMaterialScreen> {
   @override
   Widget build(BuildContext context) {
     final isEditing = widget.materialId != null;
+    final theme = Theme.of(context);
+    final textTheme = theme.textTheme;
 
     return Scaffold(
       appBar: AppBar(
         title: Text(isEditing ? "Edit Material" : "Add Material"),
-        backgroundColor: AppColors.primary,
-        foregroundColor: Colors.white,
       ),
-      body: _loadingClasses
-          ? const Center(child: CircularProgressIndicator())
+      body: _isLoadingData
+          ? const LoadingIndicator()
+          : _error != null
+          ? Center(child: Text(_error!))
           : SingleChildScrollView(
-              padding: const EdgeInsets.all(AppConstants.screenPadding),
-              child: Card(
-                elevation: AppConstants.cardElevation,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(AppConstants.radiusLarge),
-                ),
-                child: Padding(
-                  padding: const EdgeInsets.all(AppConstants.screenPadding),
-                  child: Form(
-                    key: _formKey,
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        // Header
-                        Center(
-                          child: Column(
-                            children: [
-                              Icon(
-                                isEditing ? Icons.edit : Icons.add_box,
-                                size: 60,
-                                color: AppColors.primary.withOpacity(0.8),
-                              ),
-                              const SizedBox(height: AppConstants.mediumSpacing),
-                              Text(
-                                isEditing ? "Edit Material" : "Add New Material",
-                                style: AppFonts.headlineMedium.copyWith(
-                                  color: AppColors.textPrimary,
-                                  fontWeight: FontWeight.bold,
-                                ),
-                              ),
-                              const SizedBox(height: AppConstants.smallSpacing),
-                              Text(
-                                isEditing 
-                                    ? "Update material information"
-                                    : "Create educational content for your students",
-                                style: AppFonts.bodyMedium.copyWith(
-                                  color: AppColors.textSecondary,
-                                ),
-                                textAlign: TextAlign.center,
-                              ),
-                            ],
-                          ),
-                        ),
-                        const SizedBox(height: AppConstants.screenPaddingLarge),
-
-                        // Class Selection (only show if not editing and classes available)
-                        if (!isEditing && _teacherClasses.isNotEmpty) ...[
-                          Text(
-                            "Assign to Class",
-                            style: AppFonts.titleLarge.copyWith(
-                              color: AppColors.textPrimary,
-                              fontWeight: FontWeight.bold,
-                            ),
-                          ),
-                          const SizedBox(height: AppConstants.mediumSpacing),
-                          DropdownButtonFormField<ClassModel>(
-                            value: _selectedClass,
-                            decoration: const InputDecoration(
-                              labelText: "Select Class",
-                              prefixIcon: Icon(Icons.class_, color: AppColors.primary),
-                              border: OutlineInputBorder(),
-                            ),
-                            items: _teacherClasses.map((classModel) {
-                              return DropdownMenuItem(
-                                value: classModel,
-                                child: Text(classModel.name),
-                              );
-                            }).toList(),
-                            onChanged: (value) {
-                              setState(() {
-                                _selectedClass = value;
-                              });
-                            },
-                            validator: (value) => value == null ? "Please select a class" : null,
-                          ),
-                          const SizedBox(height: AppConstants.screenPaddingLarge),
-                        ],
-
-                        // Material Title
-                        TextFormField(
-                          controller: _titleController,
-                          decoration: const InputDecoration(
-                            labelText: "Material Title",
-                            prefixIcon: Icon(Icons.title, color: AppColors.primary),
-                            border: OutlineInputBorder(),
-                            hintText: "Enter a descriptive title",
-                          ),
-                          validator: Validators.validateName,
-                        ),
-                        const SizedBox(height: AppConstants.itemSpacing),
-
-                        // Description
-                        TextFormField(
-                          controller: _descriptionController,
-                          maxLines: 4,
-                          decoration: const InputDecoration(
-                            labelText: "Description",
-                            prefixIcon: Icon(Icons.description, color: AppColors.primary),
-                            border: OutlineInputBorder(),
-                            hintText: "Describe what this material covers",
-                          ),
-                          validator: (value) {
-                            if (value == null || value.trim().isEmpty) {
-                              return "Description is required";
-                            }
-                            return null;
-                          },
-                        ),
-                        const SizedBox(height: AppConstants.itemSpacing),
-
-                        // File URL
-                        TextFormField(
-                          controller: _fileUrlController,
-                          decoration: const InputDecoration(
-                            labelText: "File URL (Optional)",
-                            prefixIcon: Icon(Icons.link, color: AppColors.primary),
-                            border: OutlineInputBorder(),
-                            hintText: "https://example.com/file.pdf",
-                          ),
-                        ),
-                        const SizedBox(height: AppConstants.screenPaddingLarge),
-
-                        // Save Button
-                        SizedBox(
-                          width: double.infinity,
-                          child: ElevatedButton.icon(
-                            style: ElevatedButton.styleFrom(
-                              backgroundColor: AppColors.primary,
-                              padding: const EdgeInsets.symmetric(vertical: 14),
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(AppConstants.radiusSmall),
-                              ),
-                            ),
-                            icon: _isLoading
-                                ? const SizedBox(
-                                    height: 20,
-                                    width: 20,
-                                    child: CircularProgressIndicator(
-                                      strokeWidth: 2,
-                                      valueColor: AlwaysStoppedAnimation<Color>(Colors.white),
-                                    ),
-                                  )
-                                : Icon(
-                                    isEditing ? Icons.save : Icons.add,
-                                    color: Colors.white,
-                                  ),
-                            label: Text(
-                              _isLoading 
-                                  ? (isEditing ? "Updating..." : "Adding...")
-                                  : (isEditing ? "Update Material" : "Add Material"),
-                              style: AppFonts.bodyLarge.copyWith(
-                                color: Colors.white,
-                                fontWeight: FontWeight.bold,
-                              ),
-                            ),
-                            onPressed: _isLoading ? null : _saveMaterial,
-                          ),
-                        ),
-                      ],
+        padding: const EdgeInsets.all(AppConstants.screenPadding),
+        child: Card(
+          elevation: theme.cardTheme.elevation,
+          shape: theme.cardTheme.shape,
+          child: Padding(
+            padding: const EdgeInsets.all(AppConstants.mediumSpacing),
+            child: Form(
+              key: _formKey,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  // Header
+                  Center(
+                    child: Icon(
+                      isEditing ? Icons.edit_document : Icons.add_to_drive_outlined,
+                      size: 60,
+                      color: theme.colorScheme.primary.withOpacity(0.8),
                     ),
                   ),
-                ),
+                  const SizedBox(height: AppConstants.mediumSpacing),
+                  Center(
+                    child: Text(
+                      isEditing ? "Edit Material" : "Add New Material",
+                      style: textTheme.headlineSmall?.copyWith(
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: AppConstants.smallSpacing),
+                  Center(
+                    child: Text(
+                      isEditing
+                          ? "Update material information"
+                          : "Create educational content for your students",
+                      style: textTheme.bodyMedium?.copyWith(
+                        color: theme.colorScheme.onSurfaceVariant,
+                      ),
+                      textAlign: TextAlign.center,
+                    ),
+                  ),
+                  const SizedBox(height: AppConstants.largeSpacing),
+
+                  // Class Selection
+                  if (_teacherClasses.isNotEmpty) ...[
+                    DropdownButtonFormField<ClassModel?>(
+                      value: _selectedClass, // value is nullable
+                      decoration: const InputDecoration(
+                        labelText: "Assign to Class",
+                        prefixIcon: Icon(Icons.class_outlined),
+                      ),
+                      items: _teacherClasses.map((classModel) {
+                        return DropdownMenuItem<ClassModel>( // items are non-null
+                          value: classModel,
+                          child: Text(classModel.name),
+                        );
+                      }).toList(),
+                      onChanged: (ClassModel? value) { // onChanged accepts nullable
+                        setState(() {
+                          _selectedClass = value;
+                        });
+                      },
+                      validator: (value) => value == null ? "Please select a class" : null,
+                    ),
+                    const SizedBox(height: AppConstants.mediumSpacing),
+                  ],
+
+                  // Material Title
+                  CustomTextField(
+                    controller: _titleController,
+                    label: "Material Title",
+                    icon: Icons.title,
+                    validator: Validators.validateField,
+                    textInputAction: TextInputAction.next,
+                  ),
+                  const SizedBox(height: AppConstants.itemSpacing),
+
+                  // Description
+                  CustomTextField(
+                    controller: _descriptionController,
+                    label: "Description",
+                    icon: Icons.description_outlined,
+                    maxLines: 4,
+                    validator: (value) => Validators.validateField(value, fieldName: "Description"),
+                    textInputAction: TextInputAction.newline,
+                  ),
+                  const SizedBox(height: AppConstants.itemSpacing),
+
+                  // File URL
+                  CustomTextField(
+                    controller: _fileUrlController,
+                    label: "File URL (PDF, Video, etc.)",
+                    icon: Icons.link,
+                    validator: Validators.validateUrl,
+                    textInputAction: TextInputAction.done,
+                  ),
+                  const SizedBox(height: AppConstants.largeSpacing),
+
+                  // Save Button
+                  CustomButton(
+                    text: isEditing ? "Update Material" : "Add Material",
+                    isLoading: _isSaving,
+                    onPressed: _saveMaterial,
+                    leadingIcon: isEditing ? Icons.save_outlined : Icons.add,
+                  ),
+                ],
               ),
             ),
+          ),
+        ),
+      ),
     );
   }
 }

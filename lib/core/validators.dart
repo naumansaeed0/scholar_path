@@ -1,7 +1,14 @@
+// lib/core/validators.dart
+
+import 'package:scholar_path/core/app_theme.dart';
+
 class Validators {
   static String? validateEmail(String? value) {
     if (value == null || value.trim().isEmpty) return 'Email is required';
-    if (value.length > 254) return 'Email too long';
+
+    // Use the constant from our theme file
+    if (value.length > AppConstants.maxEmailLength) return 'Email too long';
+
     final emailRegex = RegExp(r'^[\w-\.]+@([\w-]+\.)+[\w-]{2,4}$');
     if (!emailRegex.hasMatch(value.trim())) return 'Enter a valid email';
     return null;
@@ -10,6 +17,10 @@ class Validators {
   static String? validatePassword(String? value, {int minLen = 6}) {
     if (value == null || value.isEmpty) return 'Password is required';
     if (value.length < minLen) return 'Minimum $minLen characters required';
+
+    // Use the constant from our theme file
+    if (value.length > AppConstants.maxPasswordLength) return 'Password too long';
+
     return null;
   }
 
@@ -28,11 +39,16 @@ class Validators {
 
   static String? validateRequired(String? value) => validateField(value);
 
-  static String? validateName(String? value, {int min = 2, int max = 80}) {
+  static String? validateName(String? value, {int min = 2}) {
     if (value == null || value.trim().isEmpty) return 'Name is required';
     final trimmed = value.trim();
     if (trimmed.length < min) return 'Name must be at least $min characters';
-    if (trimmed.length > max) return 'Name must be less than $max characters';
+
+    // Use the constant from our theme file
+    if (trimmed.length > AppConstants.maxNameLength) {
+      return 'Name must be less than ${AppConstants.maxNameLength} characters';
+    }
+
     return null;
   }
 

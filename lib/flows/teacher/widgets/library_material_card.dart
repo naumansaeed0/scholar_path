@@ -1,6 +1,7 @@
+// lib/flows/teacher/widgets/library_material_card.dart
+
 import 'package:flutter/material.dart';
-import 'package:scholar_path/core/app_colors.dart';
-import 'package:scholar_path/core/app_constants.dart';
+import 'package:scholar_path/core/app_theme.dart';
 import 'package:scholar_path/models/material_model.dart';
 
 class LibraryMaterialCard extends StatelessWidget {
@@ -17,49 +18,60 @@ class LibraryMaterialCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final textTheme = theme.textTheme;
+    final colorScheme = theme.colorScheme;
+    final cardTheme = theme.cardTheme;
+
     return Card(
-      elevation: AppConstants.cardElevation,
+      elevation: cardTheme.elevation ?? AppConstants.cardElevation,
       margin: const EdgeInsets.only(bottom: AppConstants.itemSpacing),
-      shape: RoundedRectangleBorder(
+      shape: cardTheme.shape ?? RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(AppConstants.radius),
       ),
       child: Padding(
-        padding: const EdgeInsets.all(AppConstants.cardPadding),
+        padding: const EdgeInsets.all(AppConstants.mediumSpacing),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
               material.title,
-              style: const TextStyle(
-                fontSize: 18,
+              style: textTheme.titleMedium?.copyWith(
                 fontWeight: FontWeight.bold,
-                color: AppColors.primary,
+                color: colorScheme.primary, // Use theme color
               ),
             ),
-            const SizedBox(height: 8),
+            const SizedBox(height: AppConstants.smallSpacing),
             Text(
               material.description,
-              style: const TextStyle(fontSize: 14, color: Colors.black87),
+              style: textTheme.bodyMedium?.copyWith(color: colorScheme.onSurfaceVariant),
+              maxLines: 3,
+              overflow: TextOverflow.ellipsis,
             ),
-            const SizedBox(height: 12),
+            const SizedBox(height: AppConstants.mediumSpacing),
             Row(
               mainAxisAlignment: MainAxisAlignment.end,
               children: [
-                if (onApprove != null)
-                  ElevatedButton(
-                    onPressed: onApprove,
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: Colors.green,
-                      foregroundColor: Colors.white,
-                      padding: const EdgeInsets.symmetric(horizontal: 16),
-                    ),
-                    child: const Text("Approve"),
-                  ),
                 if (onDelete != null)
                   IconButton(
                     onPressed: onDelete,
-                    icon: const Icon(Icons.delete, color: Colors.red),
+                    icon: Icon(Icons.delete_outline, color: colorScheme.error),
+                    tooltip: "Delete",
                   ),
+                if (onApprove != null) ...[
+                  const SizedBox(width: AppConstants.smallSpacing),
+                  // Use a styled ElevatedButton for "Approve"
+                  ElevatedButton.icon(
+                    onPressed: onApprove,
+                    icon: const Icon(Icons.check, size: 18),
+                    label: const Text("Approve"),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: AppColors.success, // Use defined success color
+                      foregroundColor: Colors.white,
+                      textStyle: textTheme.labelLarge?.copyWith(color: Colors.white),
+                    ),
+                  ),
+                ]
               ],
             )
           ],

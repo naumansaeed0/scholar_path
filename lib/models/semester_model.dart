@@ -1,7 +1,9 @@
-// models/semester.dart
-import 'package:cloud_firestore/cloud_firestore.dart';
+// lib/models/semester_model.dart
 
-class Semester {
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:equatable/equatable.dart';
+
+class Semester extends Equatable {
   final String id;
   final String name;
   final DateTime startDate;
@@ -9,7 +11,7 @@ class Semester {
   final List<String> classIds;
   final bool archived;
 
-  Semester({
+  const Semester({ // <-- Added const
     required this.id,
     required this.name,
     required this.startDate,
@@ -38,4 +40,28 @@ class Semester {
       'archived': archived,
     };
   }
+
+  // --- THIS IS THE FIX ---
+  /// Creates a copy of this Semester but with the given fields replaced.
+  Semester copyWith({
+    String? id,
+    String? name,
+    DateTime? startDate,
+    DateTime? endDate,
+    List<String>? classIds,
+    bool? archived,
+  }) {
+    return Semester(
+      id: id ?? this.id,
+      name: name ?? this.name,
+      startDate: startDate ?? this.startDate,
+      endDate: endDate ?? this.endDate,
+      classIds: classIds ?? this.classIds,
+      archived: archived ?? this.archived,
+    );
+  }
+  // -------------------------
+
+  @override
+  List<Object?> get props => [id, name, startDate, endDate, classIds, archived];
 }

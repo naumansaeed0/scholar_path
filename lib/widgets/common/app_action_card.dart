@@ -1,28 +1,38 @@
+// lib/widgets/app_action_card.dart
+
 import 'package:flutter/material.dart';
-import 'package:scholar_path/core/app_colors.dart';
-import 'package:scholar_path/core/app_constants.dart';
-import 'package:scholar_path/core/app_fonts.dart';
+import 'package:scholar_path/core/app_theme.dart';
 
 class AppActionCard extends StatelessWidget {
   final String title;
   final IconData icon;
   final VoidCallback onTap;
+  final Color? iconColor; // Optional color override
 
   const AppActionCard({
     super.key,
     required this.title,
     required this.icon,
     required this.onTap,
+    this.iconColor,
   });
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final cardTheme = theme.cardTheme;
+    final textTheme = theme.textTheme;
+    final colorScheme = theme.colorScheme;
+
     return Card(
-      elevation: AppConstants.cardElevation,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(AppConstants.radiusLarge),
-      ),
+      // Use theme properties
+      elevation: cardTheme.elevation ?? AppConstants.cardElevation,
+      shape: cardTheme.shape ??
+          RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(AppConstants.radiusLarge),
+          ),
       child: InkWell(
+        // Ensure InkWell matches card shape
         borderRadius: BorderRadius.circular(AppConstants.radiusLarge),
         onTap: onTap,
         child: Padding(
@@ -30,15 +40,23 @@ class AppActionCard extends StatelessWidget {
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              Icon(icon, size: 48, color: AppColors.primary),
-              const SizedBox(height: AppConstants.smallSpacing),
+              Icon(
+                icon,
+                size: 48,
+                // Use iconColor override or theme primary color
+                color: iconColor ?? colorScheme.primary,
+              ),
+              const SizedBox(height: AppConstants.itemSpacing / 2),
               Text(
                 title,
                 textAlign: TextAlign.center,
-                style: AppFonts.bodyLarge.copyWith(
-                  fontWeight: FontWeight.bold,
-                  color: AppColors.textPrimary,
+                // Use theme text style
+                style: textTheme.bodyLarge?.copyWith(
+                  fontWeight: FontWeight.bold, // Keep bold override
+                  color: colorScheme.onSurface,
                 ),
+                maxLines: 2, // Prevent overflow
+                overflow: TextOverflow.ellipsis,
               ),
             ],
           ),
@@ -47,6 +65,3 @@ class AppActionCard extends StatelessWidget {
     );
   }
 }
-
-
-

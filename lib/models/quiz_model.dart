@@ -1,12 +1,14 @@
-// models/quiz_model.dart
-import 'package:cloud_firestore/cloud_firestore.dart';
+// lib/models/quiz_model.dart
 
-class QuizQuestion {
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:equatable/equatable.dart';
+
+class QuizQuestion extends Equatable {
   final String questionText;
   final List<String> options;
   final int correctAnswerIndex;
 
-  QuizQuestion({
+  const QuizQuestion({ // <-- Added const
     required this.questionText,
     required this.options,
     required this.correctAnswerIndex,
@@ -39,13 +41,16 @@ class QuizQuestion {
       correctAnswerIndex: correctAnswerIndex ?? this.correctAnswerIndex,
     );
   }
+
+  @override
+  List<Object?> get props => [questionText, options, correctAnswerIndex];
 }
 
-class QuizModel {
+class QuizModel extends Equatable {
   final String id;
   final String title;
   final String description;
-  final String createdByUserId;  // who created (teacher/admin)
+  final String createdByUserId; // who created (teacher/admin)
   final String? classId; // if set, class-scoped quiz
   final String? ownerStudentId; // if set, personal quiz private to student
   final List<QuizQuestion> questions;
@@ -53,7 +58,7 @@ class QuizModel {
   final DateTime createdAt;
   final bool archived;
 
-  QuizModel({
+  const QuizModel({ // <-- Added const
     required this.id,
     required this.title,
     required this.description,
@@ -76,7 +81,8 @@ class QuizModel {
       ownerStudentId: map['ownerStudentId'],
       questions: (map['questions'] as List<dynamic>?)
           ?.map((q) => QuizQuestion.fromMap(q as Map<String, dynamic>))
-          .toList() ?? [],
+          .toList() ??
+          [],
       timeLimitMinutes: map['timeLimitMinutes'] ?? 30,
       createdAt: (map['createdAt'] as Timestamp?)?.toDate() ?? DateTime.now(),
       archived: map['archived'] ?? false,
@@ -122,4 +128,18 @@ class QuizModel {
       archived: archived ?? this.archived,
     );
   }
+
+  @override
+  List<Object?> get props => [
+    id,
+    title,
+    description,
+    createdByUserId,
+    classId,
+    ownerStudentId,
+    questions,
+    timeLimitMinutes,
+    createdAt,
+    archived
+  ];
 }

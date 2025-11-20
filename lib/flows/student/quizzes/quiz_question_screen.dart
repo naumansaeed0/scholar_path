@@ -1,12 +1,16 @@
-import 'package:flutter/material.dart';
+// lib/flows/student/quizzes/quiz_question_screen.dart
+
+import 'package:scholar_path/core/app_theme.dart';
+
 import 'package:auto_route/auto_route.dart';
-import 'package:scholar_path/models/quiz_model.dart';
+import 'package:flutter/material.dart';
+import 'package:provider/provider.dart'; // Import Provider
 import 'package:scholar_path/core/routes/app_router.dart';
-import 'package:scholar_path/core/app_colors.dart';
-import 'package:scholar_path/core/app_constants.dart';
-import 'package:scholar_path/core/app_fonts.dart';
-import 'package:scholar_path/services/quiz_service.dart';
+import 'package:scholar_path/flows/student/widgets/loading_indicator.dart';
+import 'package:scholar_path/flows/student/widgets/quiz_option_tile.dart'; // Import refactored widget
+import 'package:scholar_path/models/quiz_model.dart';
 import 'package:scholar_path/services/auth_service.dart';
+import 'package:scholar_path/services/quiz_service.dart';
 
 @RoutePage()
 class QuizQuestionScreen extends StatefulWidget {
@@ -18,16 +22,16 @@ class QuizQuestionScreen extends StatefulWidget {
 }
 
 class _QuizQuestionScreenState extends State<QuizQuestionScreen> {
-  final QuizService _quizService = QuizService();
-  final AuthService _authService = AuthService();
-  
+  // Services will be accessed via context.read
+
   QuizModel? _quiz;
   int _currentIndex = 0;
   int _score = 0;
   int? _selectedOptionIndex;
-  List<int> _answers = [];
+  List<int> _answers = []; // Stores the selected index for each question
   bool _loading = true;
   bool _quizCompleted = false;
+  bool _answerRevealed = false; // State to show correct/incorrect
 
   @override
   void initState() {
@@ -35,67 +39,90 @@ class _QuizQuestionScreenState extends State<QuizQuestionScreen> {
     _loadQuiz();
   }
 
-  Future<void> _loadQuiz() async {
-    try {
-      final quiz = await _quizService.getQuiz(widget.quizId);
-      if (quiz != null) {
-        setState(() {
-          _quiz = quiz;
-          _answers = List.filled(quiz.questions.length, -1);
-          _loading = false;
-        });
+  /// Loads quiz data from the cache-first repository (synchronous).
+  void _loadQuiz() {
+    // Use context.read safely in initState OR move to didChangeDependencies
+    // For simplicity, let's assume it's safe or use post-frame callback
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final quizService = context.read<QuizService>();
+      try {
+        final quiz = quizService.getQuiz(widget.quizId);
+        if (quiz != null) {
+          setState(() {
+            _quiz = quiz;
+            _answers = List.filled(quiz.questions.length, -1);
+            _loading = false;
+          });
+        } else {
+          setState(() => _loading = false); // Quiz not found
+        }
+      } catch (e) {
+        debugPrint("Error loading quiz: $e");
+        setState(() => _loading = false);
       }
-    } catch (e) {
-      debugPrint("Error loading quiz: $e");
-      setState(() => _loading = false);
-    }
+    });
   }
 
   void _onOptionSelected(int index) {
-    if (_selectedOptionIndex != null || _quizCompleted) return;
+    if (_answerRevealed || _quizCompleted) return; // Don't allow changes after selection
 
+    final question = _quiz!.questions[_currentIndex];
     setState(() {
       _selectedOptionIndex = index;
       _answers[_currentIndex] = index;
-      
-      final question = _quiz!.questions[_currentIndex];
+      _answerRevealed = true; // Show correct/incorrect feedback
+
       if (index == question.correctAnswerIndex) {
         _score++;
       }
     });
 
-    Future.delayed(const Duration(seconds: 2), () {
+    // Wait 2 seconds before moving to the next question or completing
+    Future.delayed(const Duration(milliseconds: 1500), () {
+      if (!mounted) return;
       if (_currentIndex < _quiz!.questions.length - 1) {
+        // Move to next question
         setState(() {
           _currentIndex++;
-          _selectedOptionIndex = null;
+          _selectedOptionIndex = null; // Reset selection
+          _answerRevealed = false; // Hide feedback
         });
       } else {
+        // End of quiz
         _completeQuiz();
       }
     });
   }
 
   Future<void> _completeQuiz() async {
+    if (_quizCompleted) return; // Prevent double submission
     setState(() => _quizCompleted = true);
-    
+
+    // Get services from Provider
+    final authService = context.read<AuthService>();
+    final quizService = context.read<QuizService>();
+
     try {
-      final user = _authService.currentUser;
+      final user = authService.firebaseUser;
       if (user != null) {
-        // TODO: Submit quiz results to backend
-        await _quizService.submitQuiz(
+        // Submit quiz results to backend
+        await quizService.submitQuiz(
           studentId: user.uid,
           quizId: _quiz!.id,
           answers: _answers,
-          score: _score,
+          score: _score, // Send the raw score
+          // total: _quiz!.questions.length, // Service/Repo can add this
         );
       }
     } catch (e) {
       debugPrint("Error submitting quiz: $e");
+      // Handle submission error if needed
     }
 
     if (mounted) {
-      context.router.push(
+      // Navigate to results screen
+      context.router.replace( // Use replace to prevent going back to questions
         QuizResultRoute(
           quizId: _quiz!.id,
           score: _score,
@@ -107,51 +134,47 @@ class _QuizQuestionScreenState extends State<QuizQuestionScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final textTheme = theme.textTheme;
+    final colorScheme = theme.colorScheme;
+
     if (_loading) {
       return Scaffold(
-        appBar: AppBar(
-          title: const Text("Loading Quiz..."),
-          backgroundColor: AppColors.primary,
-          foregroundColor: Colors.white,
-        ),
-        body: const Center(child: CircularProgressIndicator()),
+        appBar: AppBar(title: const Text("Loading Quiz...")),
+        body: const LoadingIndicator(),
       );
     }
 
     if (_quiz == null) {
       return Scaffold(
-        appBar: AppBar(
-          title: const Text("Quiz Not Found"),
-          backgroundColor: AppColors.primary,
-          foregroundColor: Colors.white,
-        ),
+        appBar: AppBar(title: const Text("Quiz Not Found")),
         body: const Center(
           child: Text("Quiz not found or has been removed."),
         ),
       );
     }
 
+    // Quiz is loaded, safe to access _quiz!
     final question = _quiz!.questions[_currentIndex];
 
     return Scaffold(
       appBar: AppBar(
-        automaticallyImplyLeading: false,
-        title: Text(_quiz!.title),
-        backgroundColor: AppColors.primary,
-        foregroundColor: Colors.white,
+        automaticallyImplyLeading: false, // Prevent going back mid-quiz
+        title: Text(_quiz!.title, style: theme.appBarTheme.titleTextStyle, maxLines: 1, overflow: TextOverflow.ellipsis,),
         centerTitle: true,
         actions: [
+          // Question X of Y counter
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
             margin: const EdgeInsets.only(right: 16),
             decoration: BoxDecoration(
-              color: Colors.white.withOpacity(0.2),
-              borderRadius: BorderRadius.circular(16),
+              color: colorScheme.onPrimary.withOpacity(0.2), // Use theme color
+              borderRadius: BorderRadius.circular(AppConstants.radius),
             ),
             child: Text(
               '${_currentIndex + 1} / ${_quiz!.questions.length}',
-              style: AppFonts.bodyMedium.copyWith(
-                color: Colors.white,
+              style: textTheme.bodyMedium?.copyWith(
+                color: colorScheme.onPrimary, // Use theme color
                 fontWeight: FontWeight.bold,
               ),
             ),
@@ -159,56 +182,40 @@ class _QuizQuestionScreenState extends State<QuizQuestionScreen> {
         ],
       ),
       body: Padding(
-        padding: const EdgeInsets.all(AppConstants.screenPadding),
+        padding: const EdgeInsets.all(AppConstants.screenPadding / 2), // Half padding
         child: Card(
-          elevation: AppConstants.cardElevation,
-          shape: RoundedRectangleBorder(
+          elevation: theme.cardTheme.elevation ?? AppConstants.cardElevation,
+          shape: theme.cardTheme.shape ?? RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(AppConstants.radiusLarge),
           ),
           child: Padding(
-            padding: const EdgeInsets.all(AppConstants.screenPadding),
+            padding: const EdgeInsets.all(AppConstants.mediumSpacing), // Use medium padding
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 // Progress indicator
-                LinearProgressIndicator(
-                  value: (_currentIndex + 1) / _quiz!.questions.length,
-                  backgroundColor: AppColors.primary.withOpacity(0.2),
-                  valueColor: const AlwaysStoppedAnimation<Color>(AppColors.primary),
-                ),
-                const SizedBox(height: AppConstants.mediumSpacing),
-                
-                // Question number
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: AppConstants.smallSpacing,
-                    vertical: 4,
-                  ),
-                  decoration: BoxDecoration(
-                    color: AppColors.primary.withOpacity(0.1),
-                    borderRadius: BorderRadius.circular(AppConstants.radiusSmall),
-                  ),
-                  child: Text(
-                    'Question ${_currentIndex + 1} of ${_quiz!.questions.length}',
-                    style: AppFonts.bodySmall.copyWith(
-                      color: AppColors.primary,
-                      fontWeight: FontWeight.bold,
-                    ),
+                ClipRRect( // Clip for rounded corners
+                  borderRadius: BorderRadius.circular(AppConstants.radiusSmall),
+                  child: LinearProgressIndicator(
+                    value: (_currentIndex + 1) / _quiz!.questions.length,
+                    backgroundColor: colorScheme.primary.withOpacity(0.2),
+                    valueColor: AlwaysStoppedAnimation<Color>(colorScheme.primary),
+                    minHeight: 8, // Make it a bit thicker
                   ),
                 ),
                 const SizedBox(height: AppConstants.mediumSpacing),
-                
+
                 // Question text
                 Text(
                   question.questionText,
-                  style: AppFonts.titleLarge.copyWith(
+                  style: textTheme.titleLarge?.copyWith( // Use theme text style
                     fontWeight: FontWeight.bold,
-                    color: AppColors.textPrimary,
+                    color: colorScheme.onSurface, // Use theme text color
                   ),
                 ),
-                const SizedBox(height: AppConstants.screenPaddingLarge),
-                
-                // Options
+                const SizedBox(height: AppConstants.largeSpacing),
+
+                // Options List
                 Expanded(
                   child: ListView.builder(
                     itemCount: question.options.length,
@@ -217,80 +224,35 @@ class _QuizQuestionScreenState extends State<QuizQuestionScreen> {
                       final isSelected = _selectedOptionIndex == index;
                       final isCorrect = question.correctAnswerIndex == index;
 
-                      Color? tileColor;
-                      IconData? trailingIcon;
-                      Color? borderColor;
-
-                      if (_selectedOptionIndex != null) {
-                        if (isCorrect) {
-                          tileColor = Colors.green.withOpacity(0.1);
-                          trailingIcon = Icons.check_circle;
-                          borderColor = Colors.green;
-                        } else if (isSelected) {
-                          tileColor = Colors.red.withOpacity(0.1);
-                          trailingIcon = Icons.cancel;
-                          borderColor = Colors.red;
-                        }
-                      }
-
-                      return AnimatedContainer(
-                        duration: const Duration(milliseconds: 300),
-                        margin: const EdgeInsets.only(bottom: AppConstants.smallSpacing),
-                        decoration: BoxDecoration(
-                          color: tileColor,
-                          borderRadius: BorderRadius.circular(AppConstants.radiusLarge),
-                          border: Border.all(
-                            color: borderColor ?? Colors.transparent,
-                            width: 2,
-                          ),
-                        ),
-                        child: ListTile(
-                          onTap: () => _onOptionSelected(index),
-                          leading: CircleAvatar(
-                            backgroundColor: isSelected
-                                ? (isCorrect ? Colors.green : Colors.red)
-                                : AppColors.primary,
-                            child: Text(
-                              String.fromCharCode(65 + index), // A, B, C, D
-                              style: const TextStyle(
-                                color: Colors.white,
-                                fontWeight: FontWeight.bold,
-                              ),
-                            ),
-                          ),
-                          title: Text(
-                            optionText,
-                            style: AppFonts.bodyLarge.copyWith(
-                              color: AppColors.textPrimary,
-                            ),
-                          ),
-                          trailing: trailingIcon != null
-                              ? Icon(
-                                  trailingIcon,
-                                  color: isCorrect ? Colors.green : Colors.red,
-                                )
-                              : null,
-                        ),
+                      // Use our refactored QuizOptionTile
+                      return QuizOptionTile(
+                        optionText: optionText,
+                        optionLetter: String.fromCharCode(65 + index), // A, B, C...
+                        isSelected: isSelected,
+                        // Only show correct/incorrect *after* answer is revealed
+                        isCorrect: _answerRevealed ? isCorrect : null,
+                        onTap: () => _onOptionSelected(index),
                       );
                     },
                   ),
                 ),
-                
+
                 // Time limit indicator
                 if (_quiz!.timeLimitMinutes > 0) ...[
-                  const SizedBox(height: AppConstants.mediumSpacing),
+                  const Divider(height: AppConstants.mediumSpacing),
                   Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
                     children: [
                       Icon(
-                        Icons.timer,
+                        Icons.timer_outlined, // Use outline icon
                         size: 16,
-                        color: AppColors.textSecondary,
+                        color: colorScheme.onSurfaceVariant, // Use secondary text color
                       ),
                       const SizedBox(width: AppConstants.smallSpacing),
                       Text(
                         "Time limit: ${_quiz!.timeLimitMinutes} minutes",
-                        style: AppFonts.bodySmall.copyWith(
-                          color: AppColors.textSecondary,
+                        style: textTheme.bodySmall?.copyWith(
+                          color: colorScheme.onSurfaceVariant,
                         ),
                       ),
                     ],

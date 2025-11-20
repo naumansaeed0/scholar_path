@@ -53,11 +53,17 @@ dependencies:
   fl_chart: ^0.69.0
   uuid: ^4.5.1
   image_picker: ^1.0.7
+  hive: ^2.2.3
+  hive_flutter: ^1.1.0
+  google_fonts: ^6.3.2
+  flutter_svg: ^2.2.1
+  cached_network_image: ^3.4.1
+  equatable: ^2.0.5
 
 dev_dependencies:
   flutter_test:
     sdk: flutter
-  auto_route_generator:
+  auto_route_generator: ^10.1.0
   build_runner:
 
   # The "flutter_lints" package below contains a set of recommended lints to

@@ -1,17 +1,24 @@
+// lib/services/teacher_service.dart
+
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:scholar_path/models/teacher_model.dart';
-import '../repositories/teacher_repository.dart';
+import 'package:scholar_path/repositories/teacher_repository.dart';
 
 class TeacherService {
-  final TeacherRepository _teacherRepository = TeacherRepository();
-  final CollectionReference _teachersCollection = FirebaseFirestore.instance.collection('teachers');
+  final TeacherRepository _teacherRepository;
+  final CollectionReference _teachersCollection =
+  FirebaseFirestore.instance.collection('teachers');
+
+  // Constructor for Dependency Injection
+  TeacherService(this._teacherRepository);
 
   Future<void> addTeacher(Teacher teacher) async {
     await _teacherRepository.addTeacher(teacher);
   }
 
-  Future<Teacher?> getTeacher(String id) async {
-    return await _teacherRepository.getTeacherById(id);
+  /// Get teacher by ID (now uses fast, synchronous cache)
+  Teacher? getTeacher(String id) {
+    return _teacherRepository.getTeacherById(id);
   }
 
   Future<List<Teacher>> getAllTeachers() async {
@@ -26,15 +33,24 @@ class TeacherService {
     await _teacherRepository.deleteTeacher(id);
   }
 
-  // Stream methods for real-time updates
+  // --- REFACTORED STREAM METHODS ---
 
-  /// Stream a single teacher by ID
-  Stream<DocumentSnapshot> getTeacherStream(String id) {
-    return _teachersCollection.doc(id).snapshots();
+  /// Stream a single teacher by ID (returns a typed object)
+  Stream<Teacher?> getTeacherStream(String id) {
+    return _teachersCollection.doc(id).snapshots().map((doc) {
+      if (!doc.exists) return null;
+      return Teacher.fromMap(doc.data() as Map<String, dynamic>, doc.id);
+    });
   }
 
-  /// Stream all teachers
-  Stream<QuerySnapshot> getAllTeachersStream() {
-    return _teachersCollection.where('archived', isEqualTo: false).snapshots();
+  /// Stream all teachers (returns a typed list)
+  Stream<List<Teacher>> getAllTeachersStream() {
+    return _teachersCollection
+        .where('archived', isEqualTo: false)
+        .snapshots()
+        .map((snapshot) => snapshot.docs
+        .map((doc) =>
+        Teacher.fromMap(doc.data() as Map<String, dynamic>, doc.id))
+        .toList());
   }
 }

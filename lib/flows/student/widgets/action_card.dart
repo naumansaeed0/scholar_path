@@ -1,12 +1,14 @@
+// lib/flows/student/widgets/action_card.dart
+
+import 'package:scholar_path/core/app_theme.dart';
+
 import 'package:flutter/material.dart';
-import 'package:scholar_path/core/app_colors.dart';
-import 'package:scholar_path/core/app_constants.dart';
 
 class ActionCard extends StatelessWidget {
   final IconData icon;
   final String title;
   final String? subtitle;
-  final List<Color>? iconContainerGradient;
+  final List<Color>? iconContainerGradient; // Allow gradient override
   final VoidCallback? onTap;
 
   const ActionCard({
@@ -20,72 +22,84 @@ class ActionCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final Color textColor = AppColors.textPrimary;
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+    final textTheme = theme.textTheme;
+    final cardTheme = theme.cardTheme;
 
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        padding: const EdgeInsets.all(AppConstants.cardPadding),
-        margin: const EdgeInsets.symmetric(vertical: AppConstants.itemSpacing / 2),
-        decoration: BoxDecoration(
-          color: AppColors.card,
-          borderRadius: BorderRadius.circular(AppConstants.cardRadius),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withOpacity(0.06),
-              blurRadius: 10,
-              offset: const Offset(0, 4),
-            ),
-          ],
-        ),
-        child: Row(
-          children: [
-            Container(
-              padding: const EdgeInsets.all(AppConstants.smallSpacing),
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(AppConstants.radius),
-                gradient: iconContainerGradient != null
-                    ? LinearGradient(colors: iconContainerGradient!)
-                    : const LinearGradient(colors: [AppColors.primary, AppColors.primaryLight]),
+    // Default gradient using theme colors if none provided
+    final defaultGradient = LinearGradient(
+      colors: [colorScheme.primary, colorScheme.primaryContainer],
+      begin: Alignment.topLeft,
+      end: Alignment.bottomRight,
+    );
+
+    return Card(
+      // Use card theme properties
+      elevation: cardTheme.elevation ?? AppConstants.cardElevation,
+      shape: cardTheme.shape ?? RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(AppConstants.radius), // Use standard radius
+      ),
+      margin: const EdgeInsets.symmetric(vertical: AppConstants.smallSpacing / 2), // Consistent spacing
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(AppConstants.radius), // Match card shape
+        child: Padding(
+          padding: const EdgeInsets.all(AppConstants.mediumSpacing), // Use medium padding
+          child: Row(
+            children: [
+              // Icon Container
+              Container(
+                padding: const EdgeInsets.all(AppConstants.itemSpacing), // Use itemSpacing
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(AppConstants.radiusSmall), // Smaller radius for inner container
+                  gradient: iconContainerGradient != null
+                      ? LinearGradient(colors: iconContainerGradient!)
+                      : defaultGradient,
+                ),
+                child: Icon(
+                  icon,
+                  color: colorScheme.onPrimary, // Icon color on primary gradient
+                  size: AppConstants.iconSize, // Use theme constant
+                ),
               ),
-              child: Icon(
-                icon,
-                color: Colors.white,
-                size: AppConstants.iconSize,
-              ),
-            ),
-            SizedBox(width: AppConstants.mediumSpacing),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    title,
-                    style: const TextStyle(
-                      fontSize: 18,
-                      fontWeight: FontWeight.w600,
-                      color: AppColors.textPrimary,
-                    ),
-                  ),
-                  if (subtitle != null) ...[
-                    const SizedBox(height: AppConstants.smallSpacing / 2),
+              const SizedBox(width: AppConstants.mediumSpacing), // Consistent spacing
+              // Text Content
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
                     Text(
-                      subtitle!,
-                      style: const TextStyle(
-                        fontSize: 14,
-                        color: AppColors.textSecondary,
+                      title,
+                      style: textTheme.titleMedium?.copyWith( // Use theme text style
+                        fontWeight: FontWeight.w600, // Keep bold override
+                        color: colorScheme.onSurface, // Use onSurface color
                       ),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                     ),
-                  ]
-                ],
+                    if (subtitle != null && subtitle!.isNotEmpty) ...[
+                      const SizedBox(height: AppConstants.smallSpacing / 2),
+                      Text(
+                        subtitle!,
+                        style: textTheme.bodyMedium?.copyWith( // Use theme text style
+                          color: colorScheme.onSurfaceVariant, // Use secondary text color
+                        ),
+                        maxLines: 2, // Allow subtitle to wrap
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ]
+                  ],
+                ),
               ),
-            ),
-            Icon(
-              Icons.arrow_forward_ios,
-              color: AppColors.textSecondary,
-              size: 16,
-            ),
-          ],
+              // Trailing Icon
+              Icon(
+                Icons.arrow_forward_ios,
+                color: colorScheme.onSurfaceVariant.withOpacity(0.6), // Use subtle color
+                size: 16, // Consistent small size
+              ),
+            ],
+          ),
         ),
       ),
     );

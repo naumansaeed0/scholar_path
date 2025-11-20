@@ -1,7 +1,8 @@
+// lib/flows/student/widgets/quiz_card.dart
+
 import 'package:flutter/material.dart';
-import 'package:scholar_path/core/app_colors.dart';
-import 'package:scholar_path/core/app_constants.dart';
-import '../../../models/quiz_model.dart';
+import 'package:scholar_path/core/app_theme.dart';
+import 'package:scholar_path/models/quiz_model.dart'; // Import model
 
 class QuizCard extends StatelessWidget {
   final QuizModel quiz;
@@ -16,61 +17,69 @@ class QuizCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final textTheme = theme.textTheme;
+    final colorScheme = theme.colorScheme;
+    final cardTheme = theme.cardTheme;
 
     return Card(
-      elevation: AppConstants.cardElevation,
-      margin: const EdgeInsets.only(bottom: AppConstants.itemSpacing),
-      shape: RoundedRectangleBorder(
+      elevation: cardTheme.elevation ?? AppConstants.cardElevation,
+      margin: const EdgeInsets.symmetric(vertical: AppConstants.smallSpacing / 2), // Consistent spacing
+      shape: cardTheme.shape ?? RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(AppConstants.radius),
       ),
-      color: AppColors.card,
+      color: cardTheme.color ?? colorScheme.surface,
       child: InkWell(
         onTap: onTap,
-        borderRadius: BorderRadius.circular(AppConstants.radius),
-        splashColor: AppColors.primary.withOpacity(0.2),
+        borderRadius: BorderRadius.circular(AppConstants.radius), // Match card shape
+        splashColor: colorScheme.primary.withOpacity(0.1), // Use theme splash
         child: Padding(
-          padding: const EdgeInsets.all(AppConstants.cardPadding),
+          padding: const EdgeInsets.all(AppConstants.itemSpacing), // Use item padding
           child: Row(
             children: [
+              // Icon Container
               Container(
-                padding: const EdgeInsets.all(12),
+                padding: const EdgeInsets.all(AppConstants.smallSpacing),
                 decoration: BoxDecoration(
-                  color: AppColors.primary.withOpacity(0.1),
+                  color: colorScheme.primary.withOpacity(0.1), // Use theme color
                   borderRadius: BorderRadius.circular(AppConstants.radiusSmall),
                 ),
                 child: Icon(
-                  Icons.quiz_rounded,
-                  size: 28,
-                  color: AppColors.primary,
+                  Icons.quiz_outlined, // Use outline icon
+                  size: AppConstants.iconSize, // Use theme constant
+                  color: colorScheme.primary, // Use theme color
                 ),
               ),
-              const SizedBox(width: AppConstants.mediumSpacing),
+              const SizedBox(width: AppConstants.itemSpacing), // Consistent spacing
+              // Text Content
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
                       quiz.title,
-                      style: theme.textTheme.titleMedium?.copyWith(
+                      style: textTheme.titleMedium?.copyWith( // Use theme text style
                         fontWeight: FontWeight.bold,
-                        color: AppColors.textPrimary,
+                        color: colorScheme.onSurface,
                       ),
                       overflow: TextOverflow.ellipsis,
                     ),
                     const SizedBox(height: AppConstants.smallSpacing / 2),
+                    // Combine question count and time limit
                     Text(
-                      "${quiz.questions.length} questions",
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        color: AppColors.textSecondary,
+                      "${quiz.questions.length} Questions • ${quiz.timeLimitMinutes} min",
+                      style: textTheme.bodySmall?.copyWith( // Use smaller text style
+                        color: colorScheme.onSurfaceVariant,
                       ),
+                      overflow: TextOverflow.ellipsis,
                     ),
                   ],
                 ),
               ),
-              const Icon(
+              // Trailing Icon
+              Icon(
                 Icons.arrow_forward_ios_rounded,
                 size: 16,
-                color: AppColors.textSecondary,
+                color: colorScheme.onSurfaceVariant.withOpacity(0.6),
               ),
             ],
           ),

@@ -1,15 +1,17 @@
+// lib/flows/student/widgets/loading_indicator.dart
+
 import 'package:flutter/material.dart';
-import 'package:scholar_path/core/app_colors.dart';
-import 'package:scholar_path/core/app_constants.dart';
 
 class LoadingIndicator extends StatelessWidget {
   final double size;
   final Color? color;
+  final double strokeWidth; // Make stroke width configurable
 
   const LoadingIndicator({
     super.key,
-    this.size = 50.0,
+    this.size = 40.0, // Slightly smaller default
     this.color,
+    this.strokeWidth = 3.0, // Slightly thinner default
   });
 
   @override
@@ -19,8 +21,11 @@ class LoadingIndicator extends StatelessWidget {
         height: size,
         width: size,
         child: CircularProgressIndicator(
-          strokeWidth: 4.0,
-          color: color ?? AppColors.primary,
+          strokeWidth: strokeWidth,
+          // Use provided color or theme's primary color
+          valueColor: AlwaysStoppedAnimation<Color>(
+            color ?? Theme.of(context).colorScheme.primary,
+          ),
         ),
       ),
     );

@@ -1,194 +1,167 @@
+// lib/flows/student/materials/student_material_list_screen.dart
+
 import 'package:auto_route/auto_route.dart';
-import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
-import 'package:scholar_path/core/app_colors.dart';
-import 'package:scholar_path/core/app_constants.dart';
-import 'package:scholar_path/core/app_fonts.dart';
+import 'package:provider/provider.dart';
+import 'package:scholar_path/core/app_theme.dart';
 import 'package:scholar_path/core/routes/app_router.dart';
+import 'package:scholar_path/flows/student/view_models/dashboard_view_model.dart';
+import 'package:scholar_path/flows/student/widgets/material_card.dart';
 import 'package:scholar_path/models/material_model.dart';
-import 'package:scholar_path/services/auth_service.dart';
-import 'package:scholar_path/services/material_service.dart';
-import 'package:scholar_path/widgets/common_drawer.dart';
 
 @RoutePage()
-class StudentMaterialListScreen extends StatelessWidget {
+class StudentMaterialListScreen extends StatefulWidget {
   const StudentMaterialListScreen({super.key});
 
   @override
+  State<StudentMaterialListScreen> createState() => _StudentMaterialListScreenState();
+}
+
+class _StudentMaterialListScreenState extends State<StudentMaterialListScreen>
+    with SingleTickerProviderStateMixin {
+  late final TabController _tabController;
+
+  @override
+  void initState() {
+    super.initState();
+    _tabController = TabController(length: 2, vsync: this);
+  }
+
+  @override
+  void dispose() {
+    _tabController.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
+    // Watch the VM for student data and materials list
+    final dashboardVM = context.watch<DashboardViewModel>();
+    final student = dashboardVM.currentStudent;
+    final theme = Theme.of(context);
+    final textTheme = theme.textTheme;
+    final colorScheme = theme.colorScheme;
+
+    // Student data is loaded by the parent DashboardScreen,
+    // so we can safely assume student is not null here.
+    // If it were null, the DashboardScreen would show a loading indicator.
+    if (student == null) {
+      return Scaffold(appBar: AppBar(title: const Text('Materials'))); // Should not be reached
+    }
+
+    // Filter the materials list from the ViewModel
+    final materials = dashboardVM.materials;
+    final myMaterials = materials
+        .where((m) => m.ownerStudentId == student.id)
+        .toList();
+    final sharedMaterials = materials
+        .where((m) => m.ownerStudentId != student.id) // Simple filter for shared
+        .toList();
+
     return Scaffold(
       appBar: AppBar(
-        title: const Text("Study Materials"),
-        backgroundColor: AppColors.primary,
-        foregroundColor: Colors.white,
+        automaticallyImplyLeading: false, // No back button
+        title: const Text('Study Materials'),
+        centerTitle: true,
+        // AppBar style from theme
+        bottom: TabBar(
+          controller: _tabController,
+          // TabBar style from theme
+          tabs: const [
+            Tab(text: 'My Materials'),
+            Tab(text: 'Class Shared'),
+          ],
+        ),
       ),
-      drawer: const CommonDrawer(userRole: UserRole.student),
-      body: StreamBuilder<QuerySnapshot>(
-        stream: MaterialService().getMaterialsByStudentStream(AuthService().currentUser!.uid),
-        builder: (context, snapshot) {
-          if (snapshot.connectionState == ConnectionState.waiting) {
-            return const Center(child: CircularProgressIndicator());
-          }
-          
-          if (snapshot.hasError) {
-            return Center(child: Text('Error: ${snapshot.error}'));
-          }
-          
-          if (!snapshot.hasData || snapshot.data!.docs.isEmpty) {
-            return Center(
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Icon(
-                    Icons.menu_book,
-                    size: 64,
-                    color: AppColors.textSecondary,
-                  ),
-                  const SizedBox(height: AppConstants.mediumSpacing),
-                  Text(
-                    'No materials available',
-                    style: AppFonts.titleLarge.copyWith(
-                      color: AppColors.textSecondary,
-                    ),
-                  ),
-                  const SizedBox(height: AppConstants.smallSpacing),
-                  Text(
-                    'Your teachers haven\'t shared any materials yet',
-                    style: AppFonts.bodyMedium.copyWith(
-                      color: AppColors.textSecondary,
-                    ),
-                    textAlign: TextAlign.center,
-                  ),
-                ],
-              ),
-            );
-          }
-          
-          final materials = snapshot.data!.docs
-              .map((doc) => MaterialModel.fromMap(doc.data() as Map<String, dynamic>, doc.id))
-              .toList();
-          
-          return ListView.builder(
-            padding: const EdgeInsets.all(AppConstants.screenPadding),
-            itemCount: materials.length,
-            itemBuilder: (context, index) {
-              final material = materials[index];
-              return Card(
-                elevation: AppConstants.cardElevation,
-                margin: const EdgeInsets.only(bottom: AppConstants.itemSpacing),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(AppConstants.radiusLarge),
+      body: TabBarView(
+        controller: _tabController,
+        children: [
+          // "My Materials" Tab
+          Stack(
+            children: [
+              _buildMaterialList(myMaterials, theme),
+              Positioned(
+                right: 16,
+                bottom: 16,
+                child: FloatingActionButton( // Standard FAB
+                  onPressed: () {
+                    // Navigate to the Upload screen
+                    context.router.push(const UploadMaterialRoute());
+                  },
+                  tooltip: 'Upload Material',
+                  // Style from theme
+                  child: const Icon(Icons.upload_file_outlined),
                 ),
-                child: ListTile(
-                  contentPadding: const EdgeInsets.all(AppConstants.itemSpacing),
-                  leading: CircleAvatar(
-                    backgroundColor: AppColors.primary.withOpacity(0.2),
-                    child: Icon(
-                      _getMaterialIcon(material.fileUrl),
-                      color: AppColors.primary,
-                    ),
-                  ),
-                  title: Text(
-                    material.title,
-                    style: AppFonts.bodyLarge.copyWith(
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                  subtitle: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      const SizedBox(height: AppConstants.smallSpacing),
-                      Text(
-                        material.description,
-                        style: AppFonts.bodyMedium.copyWith(
-                          color: AppColors.textSecondary,
-                        ),
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                      const SizedBox(height: AppConstants.smallSpacing),
-                      Row(
-                        children: [
-                          Icon(
-                            Icons.access_time,
-                            size: 16,
-                            color: AppColors.textSecondary,
-                          ),
-                          const SizedBox(width: AppConstants.smallSpacing),
-                          Text(
-                            "Uploaded: ${_formatDate(material.createdAt)}",
-                            style: AppFonts.bodySmall.copyWith(
-                              color: AppColors.textSecondary,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ],
-                  ),
-                  trailing: Icon(
-                    Icons.arrow_forward_ios,
-                    size: 16,
-                    color: AppColors.textSecondary,
-                  ),
-                  onTap: () {
-                    context.router.push(
-                      MaterialViewerRoute(file: material),
+              ),
+              Positioned(
+                left: 16,
+                bottom: 16,
+                child: FloatingActionButton.extended( // Extended FAB for AI
+                  onPressed: () {
+                    // TODO: Implement AI quiz generation from "My Materials" list
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(content: Text('AI Quiz Generation coming soon!')),
                     );
                   },
+                  icon: const Icon(Icons.auto_awesome_outlined),
+                  label: const Text('Generate Quiz'),
+                  // Use secondary/tertiary colors from theme
+                  backgroundColor: theme.colorScheme.secondaryContainer,
+                  foregroundColor: theme.colorScheme.onSecondaryContainer,
                 ),
-              );
-            },
-          );
-        },
+              ),
+            ],
+          ),
+          // "Class Shared" Tab
+          _buildMaterialList(sharedMaterials, theme),
+        ],
       ),
     );
   }
 
-  IconData _getMaterialIcon(String? fileUrl) {
-    if (fileUrl == null || fileUrl.isEmpty) {
-      return Icons.menu_book;
+  /// Builds the list view for materials or an empty state message.
+  Widget _buildMaterialList(List<MaterialModel> list, ThemeData theme) {
+    if (list.isEmpty) {
+      return Center(
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(
+              Icons.folder_off_outlined, // Use outline icon
+              size: 80,
+              color: theme.colorScheme.onSurface.withOpacity(0.4),
+            ),
+            const SizedBox(height: AppConstants.mediumSpacing),
+            Text(
+              'No materials here yet.',
+              style: theme.textTheme.titleMedium?.copyWith(
+                color: theme.colorScheme.onSurface.withOpacity(0.7),
+              ),
+            ),
+          ],
+        ),
+      );
     }
-    
-    final extension = fileUrl.toLowerCase().split('.').last;
-    switch (extension) {
-      case 'pdf':
-        return Icons.picture_as_pdf;
-      case 'mp4':
-      case 'avi':
-      case 'mov':
-        return Icons.video_library;
-      case 'mp3':
-      case 'wav':
-        return Icons.audiotrack;
-      case 'jpg':
-      case 'jpeg':
-      case 'png':
-      case 'gif':
-        return Icons.image;
-      case 'doc':
-      case 'docx':
-        return Icons.description;
-      case 'ppt':
-      case 'pptx':
-        return Icons.slideshow;
-      case 'xls':
-      case 'xlsx':
-        return Icons.table_chart;
-      default:
-        return Icons.link;
-    }
-  }
 
-  String _formatDate(DateTime date) {
-    return "${date.day}/${date.month}/${date.year}";
-  }
-
-  
-
-  Future<void> _logout(BuildContext context) async {
-    await AuthService().signOut();
-    context.router.replaceAll([const StudentLoginRoute()]);
+    return ListView.builder(
+      // Use consistent padding
+      padding: const EdgeInsets.all(AppConstants.screenPadding / 2),
+      itemCount: list.length,
+      itemBuilder: (context, index) {
+        final material = list[index];
+        // Use the refactored MaterialCard
+        return MaterialCard(
+          title: material.title,
+          subtitle: material.description,
+          // Pass fileUrl so card can determine icon
+          type: material.fileUrl?.split('.').last.toUpperCase(),
+          onTap: () {
+            // Navigate using AutoRoute
+            context.router.push(MaterialViewerRoute(file: material));
+          },
+        );
+      },
+    );
   }
 }
-
-

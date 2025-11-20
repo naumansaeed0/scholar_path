@@ -1,6 +1,7 @@
+// lib/flows/admin/widgets/empty_state_widget.dart
+
 import 'package:flutter/material.dart';
-import 'package:scholar_path/core/app_fonts.dart';
-import 'package:scholar_path/core/app_colors.dart';
+import 'package:scholar_path/core/app_theme.dart';
 
 class EmptyStateWidget extends StatelessWidget {
   final String message;
@@ -9,19 +10,34 @@ class EmptyStateWidget extends StatelessWidget {
   const EmptyStateWidget({
     super.key,
     required this.message,
-    this.icon = Icons.inbox_outlined,
+    this.icon = Icons.inbox_outlined, // Changed default
   });
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final textTheme = theme.textTheme;
+    final colorScheme = theme.colorScheme;
+
     return Center(
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Icon(icon, size: 64, color: AppColors.textSecondary),
-          const SizedBox(height: 16),
-          Text(message, style: AppFonts.bodyLarge),
-        ],
+      child: Padding(
+        padding: const EdgeInsets.all(AppConstants.largeSpacing),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(
+              icon,
+              size: 64,
+              color: colorScheme.onSurfaceVariant.withOpacity(0.4), // Use theme color
+            ),
+            const SizedBox(height: AppConstants.mediumSpacing),
+            Text(
+              message,
+              style: textTheme.titleMedium?.copyWith(color: colorScheme.onSurfaceVariant), // Use theme style
+              textAlign: TextAlign.center,
+            ),
+          ],
+        ),
       ),
     );
   }

@@ -1,20 +1,23 @@
+// lib/flows/admin/student/student_detail_screen.dart
+
 import 'package:auto_route/auto_route.dart';
 import 'package:flutter/material.dart';
-import 'package:scholar_path/core/app_colors.dart';
-import 'package:scholar_path/core/app_constants.dart';
-import 'package:scholar_path/core/app_fonts.dart';
+import 'package:intl/intl.dart';
+import 'package:provider/provider.dart';
+import 'package:scholar_path/core/app_theme.dart';
 import 'package:scholar_path/core/routes/app_router.dart';
-import 'package:scholar_path/models/student_model.dart';
-import 'package:scholar_path/models/semester_model.dart';
+import 'package:scholar_path/flows/student/widgets/loading_indicator.dart';
 import 'package:scholar_path/models/class_model.dart';
-import 'package:scholar_path/services/student_service.dart';
-import 'package:scholar_path/services/semester_service.dart';
+import 'package:scholar_path/models/semester_model.dart';
+import 'package:scholar_path/models/student_model.dart';
 import 'package:scholar_path/services/class_service.dart';
+import 'package:scholar_path/services/semester_service.dart';
+import 'package:scholar_path/services/student_service.dart';
 
 @RoutePage()
 class StudentDetailScreen extends StatefulWidget {
   final String studentId;
-  
+
   const StudentDetailScreen({
     super.key,
     @PathParam('studentId') required this.studentId,
@@ -25,141 +28,97 @@ class StudentDetailScreen extends StatefulWidget {
 }
 
 class _StudentDetailScreenState extends State<StudentDetailScreen> {
-  final StudentService _studentService = StudentService();
-  final SemesterService _semesterService = SemesterService();
-  final ClassService _classService = ClassService();
-
   Student? _student;
   Semester? _semester;
   List<ClassModel> _classes = [];
   bool _loading = true;
+  String? _error;
 
   @override
   void initState() {
     super.initState();
-    _loadStudentData();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _loadStudentData());
   }
 
   Future<void> _loadStudentData() async {
+    if (!mounted) return;
+    setState(() { _loading = true; _error = null; });
+
     try {
-      final student = await _studentService.getStudentById(widget.studentId);
-      if (student != null) {
-        setState(() => _student = student);
-        
-        // Load semester data
-        if (student.semesterId.isNotEmpty) {
-          final semester = await _semesterService.getSemester(student.semesterId);
-          setState(() => _semester = semester);
-        }
-        
-        // Load classes data
-        final List<ClassModel> classes = [];
-        for (final classId in student.classIds) {
-          final classModel = await _classService.getClass(classId);
-          if (classModel != null) {
-            classes.add(classModel);
-          }
-        }
-        setState(() => _classes = classes);
+      final studentService = context.read<StudentService>();
+      final semesterService = context.read<SemesterService>();
+      final classService = context.read<ClassService>();
+
+      // 1. Get Student
+      var student = studentService.getStudentById(widget.studentId);
+      if (student == null) throw Exception("Student not found.");
+
+      // 2. Get Semester
+      Semester? semester;
+      if (student.semesterId.isNotEmpty) {
+        semester = semesterService.getSemester(student.semesterId);
+      }
+
+      // 3. Get Classes
+      List<ClassModel> classes = [];
+      if (student.classIds.isNotEmpty) {
+        final classFutures = student.classIds
+            .map((id) => classService.getClassByIdFuture(id))
+            .toList();
+        final fetchedClasses = await Future.wait(classFutures);
+        classes = fetchedClasses.whereType<ClassModel>().toList();
+      }
+
+      if (mounted) {
+        // 4. Re-fetch student fresh from cache
+        final freshStudent = studentService.getStudentById(widget.studentId);
+        setState(() {
+          _student = freshStudent;
+          _semester = semester;
+          _classes = classes;
+          _loading = false;
+        });
       }
     } catch (e) {
-      debugPrint("Error loading student data: $e");
-    } finally {
-      setState(() => _loading = false);
+      if (mounted) setState(() { _loading = false; _error = e.toString(); });
     }
   }
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+
     return Scaffold(
       appBar: AppBar(
-        title: const Text("Student Details"),
-        backgroundColor: AppColors.primary,
-        foregroundColor: Colors.white,
+        title: const Text("Student Profile"),
         actions: [
           IconButton(
-            icon: const Icon(Icons.edit),
-            onPressed: () {
-              context.router.push(EditStudentRoute(studentId: widget.studentId));
+            icon: const Icon(Icons.edit_outlined),
+            tooltip: 'Edit Profile',
+            onPressed: _student == null ? null : () {
+              context.router.push(EditStudentRoute(studentId: widget.studentId))
+                  .then((_) => _loadStudentData());
             },
           ),
         ],
       ),
       body: _loading
-          ? const Center(child: CircularProgressIndicator())
-          : _student == null
-              ? const Center(child: Text("Student not found"))
-              : RefreshIndicator(
-                  onRefresh: _loadStudentData,
-                  child: SingleChildScrollView(
-                    padding: const EdgeInsets.all(AppConstants.screenPadding),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        _buildProfileCard(),
-                        const SizedBox(height: AppConstants.mediumSpacing),
-                        _buildSemesterCard(),
-                        const SizedBox(height: AppConstants.mediumSpacing),
-                        _buildClassesCard(),
-                        const SizedBox(height: AppConstants.mediumSpacing),
-                        _buildInfoCard(),
-                      ],
-                    ),
-                  ),
-                ),
-    );
-  }
-
-  Widget _buildProfileCard() {
-    return Card(
-      elevation: AppConstants.cardElevation,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(AppConstants.radiusLarge),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.all(AppConstants.screenPadding),
+          ? const LoadingIndicator()
+          : _error != null
+          ? Center(child: Text(_error!, style: TextStyle(color: theme.colorScheme.error)))
+          : SingleChildScrollView(
         child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            CircleAvatar(
-              radius: 50,
-              backgroundColor: AppColors.primary.withOpacity(0.2),
-              child: Icon(
-                Icons.person,
-                size: 50,
-                color: AppColors.primary,
-              ),
-            ),
-            const SizedBox(height: AppConstants.mediumSpacing),
-            Text(
-              _student!.name,
-              style: AppFonts.headlineMedium.copyWith(
-                color: AppColors.textPrimary,
-                fontWeight: FontWeight.bold,
-              ),
-            ),
-            const SizedBox(height: AppConstants.smallSpacing),
-            Text(
-              _student!.email,
-              style: AppFonts.bodyLarge.copyWith(
-                color: AppColors.textSecondary,
-              ),
-            ),
-            const SizedBox(height: AppConstants.smallSpacing),
-            Container(
-              padding: const EdgeInsets.symmetric(
-                horizontal: AppConstants.itemSpacing,
-                vertical: AppConstants.smallSpacing,
-              ),
-              decoration: BoxDecoration(
-                color: AppColors.primary.withOpacity(0.1),
-                borderRadius: BorderRadius.circular(AppConstants.radiusSmall),
-              ),
-              child: Text(
-                _student!.role.toUpperCase(),
-                style: AppFonts.bodyMedium.copyWith(
-                  color: AppColors.primary,
-                  fontWeight: FontWeight.bold,
-                ),
+            _buildHeader(theme),
+            Padding(
+              padding: const EdgeInsets.all(AppConstants.screenPadding),
+              child: Column(
+                children: [
+                  _buildAcademicCard(theme),
+                  const SizedBox(height: AppConstants.mediumSpacing),
+                  _buildDetailedInfoCard(theme),
+                ],
               ),
             ),
           ],
@@ -168,200 +127,115 @@ class _StudentDetailScreenState extends State<StudentDetailScreen> {
     );
   }
 
-  Widget _buildSemesterCard() {
-    return Card(
-      elevation: AppConstants.cardElevation,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(AppConstants.radiusLarge),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.all(AppConstants.screenPadding),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                Icon(Icons.school, color: AppColors.primary),
-                const SizedBox(width: AppConstants.smallSpacing),
-                Text(
-                  "Current Semester",
-                  style: AppFonts.titleLarge.copyWith(
-                    color: AppColors.textPrimary,
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: AppConstants.mediumSpacing),
-            if (_semester != null) ...[
-              Text(
-                _semester!.name,
-                style: AppFonts.bodyLarge.copyWith(
-                  color: AppColors.textPrimary,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-              const SizedBox(height: AppConstants.smallSpacing),
-              Text(
-                "${_formatDate(_semester!.startDate)} - ${_formatDate(_semester!.endDate)}",
-                style: AppFonts.bodyMedium.copyWith(
-                  color: AppColors.textSecondary,
-                ),
-              ),
-            ] else ...[
-              Text(
-                "No semester assigned",
-                style: AppFonts.bodyMedium.copyWith(
-                  color: AppColors.textSecondary,
-                  fontStyle: FontStyle.italic,
-                ),
-              ),
-            ],
-          ],
-        ),
-      ),
-    );
-  }
+  Widget _buildHeader(ThemeData theme) {
+    final colorScheme = theme.colorScheme;
+    final textTheme = theme.textTheme;
 
-  Widget _buildClassesCard() {
-    return Card(
-      elevation: AppConstants.cardElevation,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(AppConstants.radiusLarge),
+    return Container(
+      padding: const EdgeInsets.fromLTRB(24, 10, 24, 30),
+      decoration: BoxDecoration(
+        color: colorScheme.surface,
+        border: Border(bottom: BorderSide(color: theme.dividerColor)),
       ),
-      child: Padding(
-        padding: const EdgeInsets.all(AppConstants.screenPadding),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                Icon(Icons.class_, color: AppColors.primary),
-                const SizedBox(width: AppConstants.smallSpacing),
-                Text(
-                  "Enrolled Classes",
-                  style: AppFonts.titleLarge.copyWith(
-                    color: AppColors.textPrimary,
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: AppConstants.mediumSpacing),
-            if (_classes.isNotEmpty) ...[
-              ...(_classes.map((classModel) => Padding(
-                    padding: const EdgeInsets.only(bottom: AppConstants.smallSpacing),
-                    child: Container(
-                      padding: const EdgeInsets.all(AppConstants.itemSpacing),
-                      decoration: BoxDecoration(
-                        color: AppColors.background,
-                        borderRadius: BorderRadius.circular(AppConstants.radiusSmall),
-                        border: Border.all(
-                          color: AppColors.primary.withOpacity(0.2),
-                        ),
-                      ),
-                      child: Row(
-                        children: [
-                          Icon(Icons.book, color: AppColors.primary),
-                          const SizedBox(width: AppConstants.smallSpacing),
-                          Expanded(
-                            child: Text(
-                              classModel.name,
-                              style: AppFonts.bodyMedium.copyWith(
-                                color: AppColors.textPrimary,
-                                fontWeight: FontWeight.w500,
-                              ),
-                            ),
-                          ),
-                          Text(
-                            "${classModel.studentIds.length} students",
-                            style: AppFonts.bodySmall.copyWith(
-                              color: AppColors.textSecondary,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ))),
-            ] else ...[
-              Text(
-                "No classes enrolled",
-                style: AppFonts.bodyMedium.copyWith(
-                  color: AppColors.textSecondary,
-                  fontStyle: FontStyle.italic,
-                ),
-              ),
-            ],
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildInfoCard() {
-    return Card(
-      elevation: AppConstants.cardElevation,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(AppConstants.radiusLarge),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.all(AppConstants.screenPadding),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                Icon(Icons.info, color: AppColors.primary),
-                const SizedBox(width: AppConstants.smallSpacing),
-                Text(
-                  "Additional Information",
-                  style: AppFonts.titleLarge.copyWith(
-                    color: AppColors.textPrimary,
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: AppConstants.mediumSpacing),
-            _buildInfoRow("Joined Date", _formatDate(_student!.joinedAt)),
-            _buildInfoRow("Student ID", _student!.id),
-            _buildInfoRow("Status", _student!.archived ? "Archived" : "Active"),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildInfoRow(String label, String value) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: AppConstants.smallSpacing),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
+      child: Column(
         children: [
-          SizedBox(
-            width: 100,
+          CircleAvatar(
+            radius: 50,
+            backgroundColor: colorScheme.primaryContainer,
             child: Text(
-              label,
-              style: AppFonts.bodyMedium.copyWith(
-                color: AppColors.textSecondary,
-                fontWeight: FontWeight.w500,
-              ),
+              _student?.name[0].toUpperCase() ?? "?",
+              style: textTheme.displayMedium?.copyWith(color: colorScheme.primary),
             ),
           ),
-          Expanded(
-            child: Text(
-              value,
-              style: AppFonts.bodyMedium.copyWith(
-                color: AppColors.textPrimary,
-              ),
-            ),
+          const SizedBox(height: 16),
+          Text(
+            _student?.name ?? "Unknown",
+            style: textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.bold),
+            textAlign: TextAlign.center,
+          ),
+          const SizedBox(height: 4),
+          Text(
+            _student?.email ?? "",
+            style: textTheme.bodyLarge?.copyWith(color: colorScheme.onSurfaceVariant),
+          ),
+          const SizedBox(height: 12),
+          Chip(
+            label: Text(_student?.archived == true ? "Archived" : "Active Student"),
+            backgroundColor: _student?.archived == true ? theme.disabledColor.withOpacity(0.2) : AppColors.success.withOpacity(0.2),
+            labelStyle: TextStyle(color: _student?.archived == true ? theme.disabledColor : Colors.green[800]),
+            side: BorderSide.none,
           ),
         ],
       ),
     );
   }
 
-  String _formatDate(DateTime date) {
-    return "${date.day}/${date.month}/${date.year}";
+  Widget _buildAcademicCard(ThemeData theme) {
+    return Card(
+      elevation: 2,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppConstants.radius)),
+      child: Padding(
+        padding: const EdgeInsets.all(AppConstants.mediumSpacing),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text("Academic Status", style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold)),
+            const Divider(),
+            _buildInfoRow(Icons.calendar_month_outlined, "Semester", _semester?.name ?? "Not Assigned", theme),
+            const SizedBox(height: 8),
+            _buildInfoRow(Icons.class_outlined, "Enrolled Classes", "${_classes.length} Classes", theme),
+            if (_classes.isNotEmpty) ...[
+              const SizedBox(height: 8),
+              Wrap(
+                spacing: 8,
+                children: _classes.map((c) => Chip(
+                  label: Text(c.name),
+                  visualDensity: VisualDensity.compact,
+                  backgroundColor: theme.colorScheme.surfaceVariant.withOpacity(0.5),
+                )).toList(),
+              )
+            ]
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildDetailedInfoCard(ThemeData theme) {
+    return Card(
+      elevation: 2,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppConstants.radius)),
+      child: Padding(
+        padding: const EdgeInsets.all(AppConstants.mediumSpacing),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text("System Information", style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold)),
+            const Divider(),
+            _buildInfoRow(Icons.calendar_today, "Joined Date", DateFormat.yMMMd().format(_student!.joinedAt), theme),
+            const SizedBox(height: 8),
+            _buildInfoRow(Icons.fingerprint, "Student ID", _student!.id.substring(0, 8).toUpperCase(), theme), // Shorten ID
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildInfoRow(IconData icon, String label, String value, ThemeData theme) {
+    return Row(
+      children: [
+        Icon(icon, size: 20, color: theme.colorScheme.onSurfaceVariant),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(label, style: theme.textTheme.labelSmall?.copyWith(color: theme.colorScheme.onSurfaceVariant)),
+              Text(value, style: theme.textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w500)),
+            ],
+          ),
+        )
+      ],
+    );
   }
 }

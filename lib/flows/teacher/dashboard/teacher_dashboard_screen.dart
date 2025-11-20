@@ -1,13 +1,16 @@
+// lib/flows/teacher/dashboard/teacher_dashboard_screen.dart
+
 import 'package:auto_route/auto_route.dart';
 import 'package:flutter/material.dart';
-import 'package:scholar_path/core/app_colors.dart';
-import 'package:scholar_path/core/app_constants.dart';
-import 'package:scholar_path/core/app_fonts.dart';
+import 'package:provider/provider.dart';
+import 'package:scholar_path/core/app_theme.dart';
+import 'package:scholar_path/core/responsive.dart';
 import 'package:scholar_path/core/routes/app_router.dart';
-import 'package:scholar_path/widgets/common_drawer.dart';
-import 'package:scholar_path/services/teacher_service.dart';
-import 'package:scholar_path/widgets/common/app_action_card.dart';
+import 'package:scholar_path/flows/student/widgets/loading_indicator.dart';
+import 'package:scholar_path/flows/teacher/view_models/teacher_dashboard_view_model.dart';
 import 'package:scholar_path/services/auth_service.dart';
+import 'package:scholar_path/widgets/common/app_action_card.dart';
+import 'package:scholar_path/widgets/common_drawer.dart';
 
 @RoutePage()
 class TeacherDashboardScreen extends StatefulWidget {
@@ -18,127 +21,184 @@ class TeacherDashboardScreen extends StatefulWidget {
 }
 
 class _TeacherDashboardScreenState extends State<TeacherDashboardScreen> {
-  final AuthService _authService = AuthService();
-  final TeacherService _teacherService = TeacherService();
-  String? _userName;
-  String? _userEmail;
 
   @override
   void initState() {
     super.initState();
-    final user = _authService.currentUser;
-    _userEmail = user?.email;
-    final uid = user?.uid;
-    if (uid != null) {
-      _teacherService.getTeacher(uid).then((teacher) {
-        if (mounted) {
-          setState(() {
-            _userName = teacher?.name;
-            _userEmail = teacher?.email ?? _userEmail;
-          });
-        }
-      });
-    }
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final user = context.read<AuthService>().firebaseUser;
+      if (user != null) {
+        context.read<TeacherDashboardViewModel>().loadDashboardData(user.uid);
+      }
+    });
   }
 
   Widget _buildHomeTab(BuildContext context) {
+    final theme = Theme.of(context);
+    final textTheme = theme.textTheme;
+    final colorScheme = theme.colorScheme;
+    final teacherName = context.watch<AuthService>().appUser?.name ?? "Teacher";
+
+    // Watch the view model
+    final viewModel = context.watch<TeacherDashboardViewModel>();
+
     return SingleChildScrollView(
-      padding: const EdgeInsets.all(AppConstants.screenPaddingLarge),
+      padding: const EdgeInsets.all(AppConstants.screenPadding),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text('Hello, Teacher!', style: AppFonts.headlineLarge),
+          // Greeting
+          Text(
+            'Hello, $teacherName! 👋',
+            style: textTheme.headlineMedium?.copyWith(
+              fontWeight: FontWeight.bold,
+              color: colorScheme.onSurface,
+            ),
+          ),
           const SizedBox(height: AppConstants.smallSpacing),
           Text(
-            'What would you like to do today?',
-            style: AppFonts.bodyMedium.copyWith(color: Colors.grey[600]),
+            'Here is what is happening in your classes.',
+            style: textTheme.bodyLarge?.copyWith(color: colorScheme.onSurfaceVariant),
           ),
-          const SizedBox(height: AppConstants.screenPaddingLarge),
+          const SizedBox(height: AppConstants.largeSpacing),
 
-          // Notifications Section
+          // --- Recent Activity (Real Data) ---
           Text(
             'Recent Activity',
-            style: AppFonts.titleLarge.copyWith(
+            style: textTheme.titleLarge?.copyWith(
               fontWeight: FontWeight.bold,
-              color: AppColors.textPrimary,
+              color: colorScheme.onSurface,
             ),
           ),
           const SizedBox(height: AppConstants.mediumSpacing),
-          _buildNotificationCard(
-            icon: Icons.person_add,
-            title: 'New Student Registration',
-            subtitle: 'John Doe registered in Math 101 class',
-            time: '2 hours ago',
-            color: Colors.green,
-          ),
-          const SizedBox(height: AppConstants.itemSpacing),
-          _buildNotificationCard(
-            icon: Icons.quiz,
-            title: 'Quiz Completed',
-            subtitle: '5 students completed the Algebra quiz',
-            time: '4 hours ago',
-            color: Colors.blue,
-          ),
-          const SizedBox(height: AppConstants.screenPaddingLarge),
 
-          // Quick Actions
+          if (viewModel.isLoading)
+            const Center(child: Padding(
+              padding: EdgeInsets.all(20.0),
+              child: LoadingIndicator(),
+            ))
+          else if (viewModel.activities.isEmpty)
+            _buildEmptyActivity(theme)
+          else
+            ListView.builder(
+              shrinkWrap: true,
+              physics: const NeverScrollableScrollPhysics(),
+              itemCount: viewModel.activities.length > 5 ? 5 : viewModel.activities.length, // Show max 5
+              itemBuilder: (context, index) {
+                final activity = viewModel.activities[index];
+                return Padding(
+                  padding: const EdgeInsets.only(bottom: AppConstants.itemSpacing),
+                  child: _buildNotificationCard(
+                    context: context,
+                    icon: activity.icon,
+                    title: activity.title,
+                    subtitle: activity.subtitle,
+                    time: _timeAgo(activity.timestamp),
+                    color: activity.color,
+                  ),
+                );
+              },
+            ),
+
+          const SizedBox(height: AppConstants.largeSpacing),
+
+          // --- Quick Actions (Resized) ---
           Text(
             'Quick Actions',
-            style: AppFonts.titleLarge.copyWith(
+            style: textTheme.titleLarge?.copyWith(
               fontWeight: FontWeight.bold,
-              color: AppColors.textPrimary,
+              color: colorScheme.onSurface,
             ),
           ),
           const SizedBox(height: AppConstants.mediumSpacing),
-          GridView(
-            shrinkWrap: true,
-            physics: const NeverScrollableScrollPhysics(),
-            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-              crossAxisCount: 2,
-              crossAxisSpacing: AppConstants.itemSpacing,
-              mainAxisSpacing: AppConstants.itemSpacing,
-            ),
-            children: [
-              AppActionCard(
-                title: "Manage Students",
-                icon: Icons.group_outlined,
-                onTap: () => context.router.push(const StudentListTeacherRoute()),
-              ),
-              AppActionCard(
-                title: "My Classes",
-                icon: Icons.class_outlined,
-                onTap: () => context.router.push(const TeacherClassListRoute()),
-              ),
-            ],
+          LayoutBuilder(
+            builder: (context, constraints) {
+              final columns = Responsive.columnsForWidth(
+                constraints.maxWidth,
+                min: 1, // 1 column on mobile looks better for rectangular cards
+                max: 2,
+              );
+              return GridView.count(
+                shrinkWrap: true,
+                physics: const NeverScrollableScrollPhysics(),
+                crossAxisCount: columns,
+                crossAxisSpacing: AppConstants.itemSpacing,
+                mainAxisSpacing: AppConstants.itemSpacing,
+                childAspectRatio: 2.5, // <--- THIS FIXES THE HUGE BUTTONS
+                children: [
+                  AppActionCard(
+                    title: "Manage Students",
+                    icon: Icons.group_outlined,
+                    onTap: () => context.router.push(const StudentListTeacherRoute()),
+                  ),
+                  AppActionCard(
+                    title: "My Classes",
+                    icon: Icons.class_outlined,
+                    onTap: () => context.router.push(const TeacherClassListRoute()),
+                  ),
+                  AppActionCard(
+                    title: "Create Quiz",
+                    icon: Icons.add_task_outlined,
+                    onTap: () => context.router.push(AddQuizRoute()),
+                  ),
+                  AppActionCard(
+                    title: "Upload Material",
+                    icon: Icons.upload_file_outlined,
+                    onTap: () => context.router.push(AddMaterialRoute()),
+                  ),
+                ],
+              );
+            },
           ),
         ],
       ),
     );
   }
 
+  Widget _buildEmptyActivity(ThemeData theme) {
+    return Card(
+      elevation: 0,
+      color: theme.colorScheme.surfaceVariant.withOpacity(0.3),
+      child: Padding(
+        padding: const EdgeInsets.all(AppConstants.mediumSpacing),
+        child: Row(
+          children: [
+            Icon(Icons.notifications_off_outlined, color: theme.colorScheme.onSurfaceVariant),
+            const SizedBox(width: 12),
+            Text("No recent activity.", style: theme.textTheme.bodyMedium),
+          ],
+        ),
+      ),
+    );
+  }
+
   Widget _buildNotificationCard({
+    required BuildContext context,
     required IconData icon,
     required String title,
     required String subtitle,
     required String time,
     required Color color,
   }) {
+    final theme = Theme.of(context);
+    final textTheme = theme.textTheme;
+    final colorScheme = theme.colorScheme;
+
     return Card(
-      elevation: AppConstants.cardElevation,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(AppConstants.radiusLarge),
-      ),
+      elevation: 2,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppConstants.radius)),
       child: Padding(
-        padding: const EdgeInsets.all(AppConstants.screenPadding),
+        padding: const EdgeInsets.all(AppConstants.mediumSpacing),
         child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Container(
-              padding: const EdgeInsets.all(AppConstants.smallSpacing),
+              padding: const EdgeInsets.all(8),
               decoration: BoxDecoration(
-                color: color.withOpacity(0.1),
+                color: color.withAlpha(26), // Fixed opacity
                 borderRadius: BorderRadius.circular(AppConstants.radiusSmall),
               ),
-              child: Icon(icon, color: color, size: 24),
+              child: Icon(icon, color: color, size: 20),
             ),
             const SizedBox(width: AppConstants.mediumSpacing),
             Expanded(
@@ -147,25 +207,21 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen> {
                 children: [
                   Text(
                     title,
-                    style: AppFonts.bodyLarge.copyWith(
-                      fontWeight: FontWeight.bold,
-                      color: AppColors.textPrimary,
-                    ),
+                    style: textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
                   ),
-                  const SizedBox(height: AppConstants.smallSpacing),
+                  const SizedBox(height: 4),
                   Text(
                     subtitle,
-                    style: AppFonts.bodyMedium.copyWith(
-                      color: AppColors.textSecondary,
-                    ),
+                    style: textTheme.bodyMedium?.copyWith(color: colorScheme.onSurfaceVariant),
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    time,
+                    style: textTheme.labelSmall?.copyWith(color: colorScheme.onSurfaceVariant.withOpacity(0.7)),
                   ),
                 ],
-              ),
-            ),
-            Text(
-              time,
-              style: AppFonts.bodySmall.copyWith(
-                color: AppColors.textSecondary,
               ),
             ),
           ],
@@ -174,26 +230,25 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen> {
     );
   }
 
+  String _timeAgo(DateTime date) {
+    final diff = DateTime.now().difference(date);
+    if (diff.inDays > 0) return "${diff.inDays}d ago";
+    if (diff.inHours > 0) return "${diff.inHours}h ago";
+    if (diff.inMinutes > 0) return "${diff.inMinutes}m ago";
+    return "Just now";
+  }
+
   @override
   Widget build(BuildContext context) {
-    return WillPopScope(
-      onWillPop: () async => false, // disable back from dashboard
+    return PopScope(
+      canPop: false,
+      onPopInvoked: (didPop) {},
       child: Scaffold(
         appBar: AppBar(
-          // FIX: Removing automaticallyImplyLeading: false allows the hamburger icon to show by default
-          // If you need to manually enforce it, use: automaticallyImplyLeading: true,
-          // Since we want the drawer icon, we simply rely on the presence of `drawer:` below.
-          title: const Text("Teacher Dashboard", style: AppFonts.titleLarge),
+          title: const Text("Teacher Dashboard"),
           centerTitle: true,
-          backgroundColor: AppColors.primary,
-          elevation: AppConstants.appBarElevation,
-          iconTheme: const IconThemeData(color: Colors.white),
         ),
-        drawer: CommonDrawer(
-          userRole: UserRole.teacher,
-          userName: _userName,
-          userEmail: _userEmail,
-        ),
+        drawer: const CommonDrawer(),
         body: SafeArea(child: _buildHomeTab(context)),
       ),
     );

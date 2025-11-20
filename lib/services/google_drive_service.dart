@@ -1,19 +1,24 @@
+// lib/services/google_drive_service.dart
+
 import 'dart:io';
 import 'package:google_sign_in/google_sign_in.dart';
 import 'package:googleapis/drive/v3.dart' as drive;
 import 'package:http/http.dart' as http;
-import '../models/material_model.dart';
-import '../repositories/material_repository.dart';
+import 'package:scholar_path/models/material_model.dart';
+import 'package:scholar_path/repositories/material_repository.dart';
 
 class GoogleDriveService {
   final GoogleSignIn _googleSignIn = GoogleSignIn(
     scopes: [
       'email',
-      'https://www.googleapis.com/auth/drive.file', // only files created by the app
+      'https://www.googleapis.com/auth/drive.file',
     ],
   );
 
-  final MaterialRepository _materialRepo = MaterialRepository();
+  final MaterialRepository _materialRepo;
+
+  // Constructor for Dependency Injection
+  GoogleDriveService(this._materialRepo);
 
   /// Sign in user with Google
   Future<GoogleSignInAccount?> signIn() async {
@@ -54,12 +59,14 @@ class GoogleDriveService {
   }
 
   /// Upload file to Google Drive AND save metadata in Firestore
-  Future<MaterialModel?> uploadAndSaveMaterial(File file, MaterialModel material) async {
+  Future<MaterialModel?> uploadAndSaveMaterial(
+      File file, MaterialModel material) async {
     final url = await uploadFile(file);
     if (url == null) return null;
 
     final updatedMaterial = material.copyWith(fileUrl: url);
 
+    // Use the injected repository
     await _materialRepo.addMaterial(updatedMaterial);
     return updatedMaterial;
   }

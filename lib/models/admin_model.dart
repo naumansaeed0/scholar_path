@@ -1,7 +1,9 @@
-// models/admin.dart
-import 'package:cloud_firestore/cloud_firestore.dart';
+// lib/models/admin.dart
 
-class Admin {
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:equatable/equatable.dart';
+
+class Admin extends Equatable {
   final String id;
   final String name;
   final String email;
@@ -9,7 +11,7 @@ class Admin {
   final String? profileImageUrl;
   final DateTime? lastLogin;
 
-  Admin({
+  const Admin({ // <-- Add 'const'
     required this.id,
     required this.name,
     required this.email,
@@ -38,4 +40,27 @@ class Admin {
       'lastLogin': lastLogin,
     };
   }
+
+  // <-- ADDED COPYWITH METHOD -->
+  Admin copyWith({
+    String? id,
+    String? name,
+    String? email,
+    String? role,
+    String? profileImageUrl,
+    DateTime? lastLogin,
+  }) {
+    return Admin(
+      id: id ?? this.id,
+      name: name ?? this.name,
+      email: email ?? this.email,
+      role: role ?? this.role,
+      profileImageUrl: profileImageUrl ?? this.profileImageUrl,
+      lastLogin: lastLogin ?? this.lastLogin,
+    );
+  }
+
+  @override
+  List<Object?> get props =>
+      [id, name, email, role, profileImageUrl, lastLogin];
 }

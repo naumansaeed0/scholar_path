@@ -1,36 +1,67 @@
-import 'package:flutter/material.dart';
+// lib/widgets/common_drawer.dart
+
 import 'package:auto_route/auto_route.dart';
-import 'package:scholar_path/core/app_colors.dart';
+import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 import 'package:scholar_path/core/routes/app_router.dart';
 import 'package:scholar_path/services/auth_service.dart';
 
-enum UserRole {
-  admin,
-  teacher,
-  student,
-}
-
 class CommonDrawer extends StatelessWidget {
-  final UserRole userRole;
-  final String? userName;
-  final String? userEmail;
-
-  const CommonDrawer({
-    super.key,
-    required this.userRole,
-    this.userName,
-    this.userEmail,
-  });
+  const CommonDrawer({super.key});
 
   @override
   Widget build(BuildContext context) {
+    final authService = context.watch<AuthService>();
+    final userRole = authService.userRole;
+    final appUser = authService.appUser;
+    final firebaseUser = authService.firebaseUser;
+
+    String? userName;
+    String? userEmail;
+
+    // 1. Try to get data from the Database Object (Student/Teacher/Admin models)
+    if (appUser != null) {
+      try {
+        // Access properties dynamically since models share these fields
+        userName = (appUser as dynamic).name;
+        userEmail = (appUser as dynamic).email;
+      } catch (e) {
+        // Ignore casting errors
+      }
+    }
+
+    // 2. Fallback to Firebase Auth data if DB data is missing
+    if ((userName == null || userName.isEmpty) && firebaseUser != null) {
+      userName = firebaseUser.displayName;
+    }
+    if ((userEmail == null || userEmail.isEmpty) && firebaseUser != null) {
+      userEmail = firebaseUser.email;
+    }
+
+    // 3. Force Defaults based on Role (The Fix for Admin)
+    if (userRole == UserRole.admin) {
+      if (userName == null || userName.isEmpty) userName = "Administrator";
+      if (userEmail == null || userEmail.isEmpty) userEmail = "admin@scholarpath.com";
+    } else if (userRole == UserRole.teacher) {
+      if (userName == null || userName.isEmpty) userName = "Teacher";
+    } else if (userRole == UserRole.student) {
+      if (userName == null || userName.isEmpty) userName = "Student";
+    }
+
+    // 4. Final Fallback
+    userName ??= "User";
+    userEmail ??= "";
+
     return Drawer(
       child: Column(
         children: [
-          _buildDrawerHeader(),
           Expanded(
             child: ListView(
-              children: _buildMenuItems(context),
+              padding: EdgeInsets.zero, // Fixes the "cut" header issue
+              children: [
+                _buildDrawerHeader(context, userRole, userName, userEmail),
+                ..._buildMenuItems(context, userRole),
+              ],
             ),
           ),
           _buildLogoutButton(context),
@@ -39,268 +70,125 @@ class CommonDrawer extends StatelessWidget {
     );
   }
 
-  Widget _buildDrawerHeader() {
-    String title;
-    IconData icon;
-    
+  Widget _buildDrawerHeader(BuildContext context, UserRole userRole, String userName, String userEmail) {
+    final theme = Theme.of(context);
+    String roleLabel = "";
+    IconData icon = Icons.person;
+
     switch (userRole) {
       case UserRole.admin:
-        title = "Admin Panel";
-        icon = Icons.admin_panel_settings;
+        roleLabel = "Admin Panel";
+        icon = Icons.admin_panel_settings_outlined;
         break;
       case UserRole.teacher:
-        title = "Teacher Panel";
-        icon = Icons.person;
+        roleLabel = "Teacher Panel";
+        icon = Icons.school_outlined;
         break;
       case UserRole.student:
-        title = "Student Panel";
-        icon = Icons.person;
+        roleLabel = "Student Panel";
+        icon = Icons.person_outline;
+        break;
+      case UserRole.none:
+        roleLabel = "Guest";
         break;
     }
 
-    return DrawerHeader(
-      decoration: const BoxDecoration(color: AppColors.primary),
-      child: Column(
+    return UserAccountsDrawerHeader(
+      decoration: BoxDecoration(
+        color: theme.colorScheme.primary,
+        image: DecorationImage(
+          image: const AssetImage('assets/logo.png'),
+          fit: BoxFit.cover,
+          colorFilter: ColorFilter.mode(
+              theme.colorScheme.primary.withOpacity(0.85),
+              BlendMode.darken
+          ),
+        ),
+      ),
+      accountName: Text(
+        userName,
+        style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 18, color: Colors.white),
+      ),
+      accountEmail: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            children: [
-              Icon(icon, size: 50, color: Colors.white),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Text(
-                  title,
-                  style: const TextStyle(
-                    fontSize: 22,
-                    fontWeight: FontWeight.bold,
-                    color: Colors.white,
-                  ),
-                ),
-              ),
-            ],
-          ),
-          if (userName != null) ...[
-            const SizedBox(height: 8),
-            Text(
-              userName!,
-              style: const TextStyle(
-                fontSize: 16,
-                color: Colors.white,
-                fontWeight: FontWeight.w500,
-              ),
+          if (userEmail.isNotEmpty) Text(userEmail, style: const TextStyle(color: Colors.white70)),
+          const SizedBox(height: 4),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+            decoration: BoxDecoration(
+                color: Colors.white.withOpacity(0.2),
+                borderRadius: BorderRadius.circular(4)
             ),
-          ],
-          if (userEmail != null) ...[
-            const SizedBox(height: 4),
-            Text(
-              userEmail!,
-              style: const TextStyle(
-                fontSize: 14,
-                color: Colors.white70,
-              ),
-            ),
-          ],
+            child: Text(roleLabel, style: const TextStyle(fontSize: 10, color: Colors.white)),
+          )
         ],
+      ),
+      currentAccountPicture: CircleAvatar(
+        backgroundColor: Colors.white,
+        child: Icon(icon, size: 36, color: theme.colorScheme.primary),
       ),
     );
   }
 
-  List<Widget> _buildMenuItems(BuildContext context) {
-    switch (userRole) {
-      case UserRole.admin:
-        return _buildAdminMenuItems(context);
-      case UserRole.teacher:
-        return _buildTeacherMenuItems(context);
-      case UserRole.student:
-        return _buildStudentMenuItems(context);
+  List<Widget> _buildMenuItems(BuildContext context, UserRole userRole) {
+    if (userRole == UserRole.admin) {
+      return [
+        _buildTile(context, Icons.dashboard_outlined, "Dashboard", const AdminDashboardRoute()),
+        _buildTile(context, Icons.people_outline, "Students", const StudentListRoute()),
+        _buildTile(context, Icons.school_outlined, "Teachers", const TeacherListRoute()),
+        _buildTile(context, Icons.class_outlined, "Classes", const ClassListRoute()),
+        _buildTile(context, Icons.calendar_today_outlined, "Semesters", const SemesterListRoute()),
+        const Divider(),
+        _buildTile(context, Icons.settings_outlined, "Settings", const AdminSettingsRoute()),
+      ];
+    } else if (userRole == UserRole.teacher) {
+      return [
+        _buildTile(context, Icons.dashboard_outlined, "Dashboard", const TeacherDashboardRoute()),
+        _buildTile(context, Icons.class_outlined, "My Classes", const TeacherClassListRoute()),
+        _buildTile(context, Icons.menu_book_outlined, "Materials", const MaterialListRoute()),
+        _buildTile(context, Icons.quiz_outlined, "Quizzes", const QuizListTeacherRoute()),
+        _buildTile(context, Icons.group_outlined, "Students", const StudentListTeacherRoute()),
+        _buildTile(context, Icons.analytics_outlined, "Performance", StudentPerformanceRoute()),
+        const Divider(),
+        _buildTile(context, Icons.notifications_outlined, "Notifications", const TeacherNotificationsRoute()),
+        _buildTile(context, Icons.settings_outlined, "Settings", const TeacherSettingsRoute()),
+      ];
+    } else if (userRole == UserRole.student) {
+      return [
+        _buildTile(context, Icons.dashboard_outlined, "Dashboard", DashboardRoute()),
+        _buildTile(context, Icons.class_outlined, "My Classes", const StudentClassListRoute()),
+      ];
     }
+    return [];
   }
 
-  List<Widget> _buildAdminMenuItems(BuildContext context) {
-    return [
-      _buildMenuItem(
-        icon: Icons.dashboard,
-        title: "Dashboard",
-        onTap: () {
-          Navigator.pop(context);
-          context.router.replaceAll([const AdminDashboardRoute()]);
-        },
-      ),
-      _buildMenuItem(
-        icon: Icons.people,
-        title: "Students",
-        onTap: () {
-          Navigator.pop(context);
-          context.router.push(const StudentListRoute());
-        },
-      ),
-      _buildMenuItem(
-        icon: Icons.person,
-        title: "Teachers",
-        onTap: () {
-          Navigator.pop(context);
-          context.router.push(const TeacherListRoute());
-        },
-      ),
-      _buildMenuItem(
-        icon: Icons.class_,
-        title: "Classes",
-        onTap: () {
-          Navigator.pop(context);
-          context.router.push(const ClassListRoute());
-        },
-      ),
-      _buildMenuItem(
-        icon: Icons.school,
-        title: "Semesters",
-        onTap: () {
-          Navigator.pop(context);
-          context.router.push(const SemesterListRoute());
-        },
-      ),
-      const Divider(),
-      _buildMenuItem(
-        icon: Icons.settings,
-        title: "Settings",
-        onTap: () {
-          Navigator.pop(context);
-          context.router.push(const AdminSettingsRoute());
-        },
-      ),
-    ];
-  }
-
-  List<Widget> _buildTeacherMenuItems(BuildContext context) {
-    return [
-      _buildMenuItem(
-        icon: Icons.dashboard,
-        title: "Dashboard",
-        onTap: () {
-          Navigator.pop(context);
-          context.router.replaceAll([const TeacherDashboardRoute()]);
-        },
-      ),
-      _buildMenuItem(
-        icon: Icons.class_,
-        title: "My Classes",
-        onTap: () {
-          Navigator.pop(context);
-          context.router.push(const TeacherClassListRoute());
-        },
-      ),
-      _buildMenuItem(
-        icon: Icons.menu_book,
-        title: "Materials",
-        onTap: () {
-          Navigator.pop(context);
-          context.router.push(const MaterialListRoute());
-        },
-      ),
-      _buildMenuItem(
-        icon: Icons.quiz,
-        title: "Quizzes",
-        onTap: () {
-          Navigator.pop(context);
-          context.router.push(const QuizListTeacherRoute());
-        },
-      ),
-      _buildMenuItem(
-        icon: Icons.people,
-        title: "Students",
-        onTap: () {
-          Navigator.pop(context);
-          context.router.push(const StudentListTeacherRoute());
-        },
-      ),
-      const Divider(),
-      _buildMenuItem(
-        icon: Icons.settings,
-        title: "Settings",
-        onTap: () {
-          Navigator.pop(context);
-          context.router.push(const TeacherSettingsRoute());
-        },
-      ),
-    ];
-  }
-
-  List<Widget> _buildStudentMenuItems(BuildContext context) {
-    return [
-      _buildMenuItem(
-        icon: Icons.dashboard,
-        title: "Dashboard",
-        onTap: () {
-          Navigator.pop(context);
-          context.router.replaceAll([DashboardRoute()]);
-        },
-      ),
-      _buildMenuItem(
-        icon: Icons.class_,
-        title: "My Classes",
-        onTap: () {
-          Navigator.pop(context);
-          context.router.push(const StudentClassListRoute());
-        },
-      ),
-      _buildMenuItem(
-        icon: Icons.menu_book,
-        title: "Materials",
-        onTap: () {
-          Navigator.pop(context);
-          context.router.push(const StudentMaterialListRoute());
-        },
-      ),
-      _buildMenuItem(
-        icon: Icons.quiz,
-        title: "Quizzes",
-        onTap: () {
-          Navigator.pop(context);
-          context.router.push(const StudentQuizListRoute());
-        },
-      ),
-      _buildMenuItem(
-        icon: Icons.person,
-        title: "Profile",
-        onTap: () {
-          Navigator.pop(context);
-          context.router.replaceAll([DashboardRoute(initialIndex: 3)]);
-        },
-      ),
-      const Divider(),
-      _buildMenuItem(
-        icon: Icons.settings,
-        title: "Settings",
-        onTap: () {
-          Navigator.pop(context);
-          context.router.replaceAll([DashboardRoute(initialIndex: 3)]);
-        },
-      ),
-    ];
-  }
-
-  Widget _buildMenuItem({
-    required IconData icon,
-    required String title,
-    required VoidCallback onTap,
-  }) {
+  Widget _buildTile(BuildContext context, IconData icon, String title, PageRouteInfo route) {
+    final theme = Theme.of(context);
     return ListTile(
-      leading: Icon(icon, color: AppColors.primary),
-      title: Text(title),
-      onTap: onTap,
+      leading: Icon(icon, color: theme.colorScheme.primary),
+      title: Text(title, style: theme.textTheme.titleMedium),
+      dense: true,
+      onTap: () {
+        Navigator.pop(context);
+        context.router.replaceAll([route]);
+      },
     );
   }
 
   Widget _buildLogoutButton(BuildContext context) {
+    final theme = Theme.of(context);
     return Column(
       children: [
         const Divider(),
         ListTile(
-          leading: const Icon(Icons.logout, color: Colors.red),
-          title: const Text(
+          leading: Icon(Icons.logout, color: theme.colorScheme.error),
+          title: Text(
             "Logout",
-            style: TextStyle(color: Colors.red),
+            style: theme.textTheme.titleMedium?.copyWith(color: theme.colorScheme.error),
           ),
           onTap: () => _logout(context),
+          dense: true,
         ),
         const SizedBox(height: 10),
       ],
@@ -308,24 +196,11 @@ class CommonDrawer extends StatelessWidget {
   }
 
   Future<void> _logout(BuildContext context) async {
-    final authService = AuthService();
+    Navigator.pop(context);
+    final authService = context.read<AuthService>();
     await authService.signOut();
-    
     if (context.mounted) {
-      // Navigate to appropriate login screen based on role
-      switch (userRole) {
-        case UserRole.admin:
-          context.router.replaceAll([const AdminLoginRoute()]);
-          break;
-        case UserRole.teacher:
-          context.router.replaceAll([const TeacherLoginRoute()]);
-          break;
-        case UserRole.student:
-          context.router.replaceAll([const StudentLoginRoute()]);
-          break;
-      }
+      context.router.replaceAll([const RoleSelectionRoute()]);
     }
   }
 }
-
-

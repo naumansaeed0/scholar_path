@@ -1,16 +1,21 @@
-import 'package:scholar_path/models/admin_model.dart';
+// lib/services/admin_service.dart
 
-import '../repositories/admin_repository.dart';
+import 'package:scholar_path/models/admin_model.dart';
+import 'package:scholar_path/repositories/admin_repository.dart';
 
 class AdminService {
-  final AdminRepository _adminRepository = AdminRepository();
+  final AdminRepository _adminRepository;
+
+  // Constructor for Dependency Injection
+  AdminService(this._adminRepository);
 
   Future<void> addAdmin(Admin admin) async {
     await _adminRepository.addAdmin(admin);
   }
 
-  Future<Admin?> getAdmin(String id) async {
-    return await _adminRepository.getAdminById(id);
+  /// Get admin by ID (now uses fast, synchronous cache)
+  Admin? getAdmin(String id) {
+    return _adminRepository.getAdminById(id);
   }
 
   Future<List<Admin>> getAllAdmins() async {

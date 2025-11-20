@@ -1,7 +1,9 @@
-// models/class_model.dart
-import 'package:cloud_firestore/cloud_firestore.dart';
+// lib/models/class_model.dart
 
-class ClassModel {
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:equatable/equatable.dart';
+
+class ClassModel extends Equatable {
   final String id;
   final String name;
   final String semesterId;
@@ -12,7 +14,7 @@ class ClassModel {
   final DateTime createdAt;
   final bool archived;
 
-  ClassModel({
+  const ClassModel({ // <-- Added const
     required this.id,
     required this.name,
     required this.semesterId,
@@ -74,4 +76,17 @@ class ClassModel {
       archived: archived ?? this.archived,
     );
   }
+
+  @override
+  List<Object?> get props => [
+    id,
+    name,
+    semesterId,
+    teacherId,
+    studentIds,
+    materialIds,
+    quizIds,
+    createdAt,
+    archived
+  ];
 }

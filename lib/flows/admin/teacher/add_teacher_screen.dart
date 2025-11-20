@@ -2,12 +2,13 @@
 
 import 'package:auto_route/auto_route.dart';
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+import 'package:scholar_path/core/app_theme.dart';
 import 'package:scholar_path/core/routes/app_router.dart';
-import 'package:scholar_path/services/auth_service.dart';
-import 'package:scholar_path/core/app_colors.dart';
-import 'package:scholar_path/core/app_constants.dart';
-import 'package:scholar_path/core/app_fonts.dart';
-import 'package:scholar_path/core/validators.dart';
+import 'package:scholar_path/core/validators.dart'; // Use validators
+import 'package:scholar_path/services/auth_service.dart'; // Import service
+import 'package:scholar_path/widgets/common/custom_button.dart';
+import 'package:scholar_path/widgets/common/custom_text_field.dart';
 
 @RoutePage()
 class AddTeacherScreen extends StatefulWidget {
@@ -19,23 +20,24 @@ class AddTeacherScreen extends StatefulWidget {
 
 class _AddTeacherScreenState extends State<AddTeacherScreen> {
   final _formKey = GlobalKey<FormState>();
-  final AuthService _authService = AuthService();
 
   final TextEditingController _nameController = TextEditingController();
   final TextEditingController _emailController = TextEditingController();
   final TextEditingController _passwordController = TextEditingController();
   final TextEditingController _profileImageController = TextEditingController();
 
-  bool _isLoading = false;
-  bool _obscurePassword = true;
+  bool _isSaving = false; // Renamed from _isLoading
 
   Future<void> _addTeacher() async {
     if (!_formKey.currentState!.validate()) return;
 
-    setState(() => _isLoading = true);
+    setState(() => _isSaving = true);
+
+    // Get AuthService from Provider
+    final authService = context.read<AuthService>();
 
     try {
-      final user = await _authService.signUpTeacher(
+      final user = await authService.signUpTeacher(
         email: _emailController.text.trim(),
         password: _passwordController.text.trim(),
         name: _nameController.text.trim(),
@@ -45,180 +47,129 @@ class _AddTeacherScreenState extends State<AddTeacherScreen> {
       );
 
       if (user != null && mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text("Teacher added successfully"),
-            backgroundColor: Colors.green,
-          ),
-        );
-        context.router.pop();
-        context.router.pop();
-        context.router.push(const TeacherListRoute());
+        _showFeedback("Teacher added successfully", isError: false);
+        context.router.pop(); // Just pop once. The list screen will update.
       } else {
-        _showError("Failed to create teacher account. Please check the email and password.");
+        _showFeedback("Failed to create teacher account.", isError: true);
       }
     } catch (e) {
-      _showError("Error creating teacher: ${e.toString()}");
+      _showFeedback("Error creating teacher: ${e.toString()}", isError: true);
     } finally {
-      if (mounted) setState(() => _isLoading = false);
+      if (mounted) setState(() => _isSaving = false);
     }
   }
 
-  void _showError(String message) {
+  void _showFeedback(String message, {required bool isError}) {
+    if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(message),
-        backgroundColor: Colors.red,
+        backgroundColor: isError ? Theme.of(context).colorScheme.error : AppColors.success,
+        behavior: SnackBarBehavior.floating,
       ),
     );
   }
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final textTheme = theme.textTheme;
+    final colorScheme = theme.colorScheme;
+
     return Scaffold(
       appBar: AppBar(
-        title: const Text("Add Teacher"),
-        backgroundColor: AppColors.primary,
-        foregroundColor: Colors.white,
+        title: const Text("Add New Teacher"),
+        // Style from theme
       ),
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(AppConstants.screenPadding),
         child: Card(
-          elevation: AppConstants.cardElevation,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(AppConstants.radiusLarge),
-          ),
+          elevation: theme.cardTheme.elevation,
+          shape: theme.cardTheme.shape,
           child: Padding(
-            padding: const EdgeInsets.all(AppConstants.screenPadding),
+            padding: const EdgeInsets.all(AppConstants.mediumSpacing),
             child: Form(
               key: _formKey,
               child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
+                crossAxisAlignment: CrossAxisAlignment.stretch, // Stretch buttons
                 children: [
                   // Header
                   Center(
                     child: Column(
                       children: [
                         Icon(
-                          Icons.person_add_alt_1,
+                          Icons.school_outlined, // Changed icon
                           size: 60,
-                          color: AppColors.primary.withOpacity(0.8),
+                          color: colorScheme.primary.withOpacity(0.8),
                         ),
                         const SizedBox(height: AppConstants.mediumSpacing),
                         Text(
-                          "Add New Teacher",
-                          style: AppFonts.headlineMedium.copyWith(
-                            color: AppColors.textPrimary,
+                          "New Teacher Account",
+                          style: textTheme.headlineSmall?.copyWith(
                             fontWeight: FontWeight.bold,
                           ),
                         ),
                         const SizedBox(height: AppConstants.smallSpacing),
                         Text(
-                          "Create a teacher account with Firebase Authentication",
-                          style: AppFonts.bodyMedium.copyWith(
-                            color: AppColors.textSecondary,
+                          "This will create a new user in Firebase Authentication.",
+                          style: textTheme.bodyMedium?.copyWith(
+                            color: colorScheme.onSurfaceVariant,
                           ),
                           textAlign: TextAlign.center,
                         ),
                       ],
                     ),
                   ),
-                  const SizedBox(height: AppConstants.screenPaddingLarge),
+                  const SizedBox(height: AppConstants.largeSpacing),
 
                   // Full Name
-                  TextFormField(
+                  CustomTextField(
                     controller: _nameController,
-                    decoration: const InputDecoration(
-                      labelText: "Full Name",
-                      prefixIcon: Icon(Icons.person, color: AppColors.primary),
-                      border: OutlineInputBorder(),
-                    ),
+                    label: "Full Name",
+                    icon: Icons.person_outline,
                     validator: Validators.validateName,
+                    textInputAction: TextInputAction.next,
                   ),
                   const SizedBox(height: AppConstants.itemSpacing),
 
                   // Email
-                  TextFormField(
+                  CustomTextField(
                     controller: _emailController,
-                    decoration: const InputDecoration(
-                      labelText: "Email Address",
-                      prefixIcon: Icon(Icons.email, color: AppColors.primary),
-                      border: OutlineInputBorder(),
-                    ),
+                    label: "Email Address",
+                    icon: Icons.email_outlined,
                     keyboardType: TextInputType.emailAddress,
                     validator: Validators.validateEmail,
+                    textInputAction: TextInputAction.next,
                   ),
                   const SizedBox(height: AppConstants.itemSpacing),
 
                   // Password
-                  TextFormField(
+                  CustomTextField(
                     controller: _passwordController,
-                    obscureText: _obscurePassword,
-                    decoration: InputDecoration(
-                      labelText: "Password",
-                      prefixIcon: const Icon(Icons.lock, color: AppColors.primary),
-                      border: const OutlineInputBorder(),
-                      suffixIcon: IconButton(
-                        icon: Icon(
-                          _obscurePassword ? Icons.visibility_off : Icons.visibility,
-                          color: AppColors.textSecondary,
-                        ),
-                        onPressed: () => setState(() => _obscurePassword = !_obscurePassword),
-                      ),
-                    ),
-                    validator: (value) {
-                      if (value == null || value.isEmpty) {
-                        return "Please enter a password";
-                      }
-                      if (value.length < 6) {
-                        return "Password must be at least 6 characters";
-                      }
-                      return null;
-                    },
+                    label: "Temporary Password",
+                    icon: Icons.lock_outline,
+                    isPassword: true, // Uses built-in toggle
+                    validator: (value) => Validators.validatePassword(value, minLen: 6),
+                    textInputAction: TextInputAction.next,
                   ),
                   const SizedBox(height: AppConstants.itemSpacing),
 
                   // Profile Image URL
-                  TextFormField(
+                  CustomTextField(
                     controller: _profileImageController,
-                    decoration: const InputDecoration(
-                      labelText: "Profile Image URL (Optional)",
-                      prefixIcon: Icon(Icons.image, color: AppColors.primary),
-                      border: OutlineInputBorder(),
-                    ),
+                    label: "Profile Image URL (Optional)",
+                    icon: Icons.image_outlined,
+                    validator: Validators.validateUrl, // Use URL validator
+                    textInputAction: TextInputAction.done,
                   ),
-                  const SizedBox(height: AppConstants.screenPaddingLarge),
+                  const SizedBox(height: AppConstants.largeSpacing),
 
                   // Submit button
-                  SizedBox(
-                    width: double.infinity,
-                    child: ElevatedButton.icon(
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: AppColors.primary,
-                        padding: const EdgeInsets.symmetric(vertical: 14),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(AppConstants.radiusSmall),
-                        ),
-                      ),
-                      icon: _isLoading
-                          ? const SizedBox(
-                              height: 20,
-                              width: 20,
-                              child: CircularProgressIndicator(
-                                strokeWidth: 2,
-                                valueColor: AlwaysStoppedAnimation<Color>(Colors.white),
-                              ),
-                            )
-                          : const Icon(Icons.save, color: Colors.white),
-                      label: Text(
-                        _isLoading ? "Creating Account..." : "Add Teacher",
-                        style: AppFonts.bodyLarge.copyWith(
-                          color: Colors.white,
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                      onPressed: _isLoading ? null : _addTeacher,
-                    ),
+                  CustomButton(
+                    text: "Add Teacher Account",
+                    isLoading: _isSaving,
+                    onPressed: _addTeacher,
+                    leadingIcon: Icons.save_outlined,
                   ),
                 ],
               ),

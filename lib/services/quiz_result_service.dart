@@ -1,8 +1,13 @@
+// lib/services/quiz_result_service.dart
+
 import 'package:scholar_path/models/quiz_result.dart';
 import 'package:scholar_path/repositories/quiz_result_repository.dart';
 
 class QuizResultService {
-  final QuizResultRepository _quizResultRepository = QuizResultRepository();
+  final QuizResultRepository _quizResultRepository;
+
+  // Constructor for Dependency Injection
+  QuizResultService(this._quizResultRepository);
 
   // ----------------- CRUD -----------------
 
@@ -10,8 +15,9 @@ class QuizResultService {
     await _quizResultRepository.addResult(result);
   }
 
-  Future<QuizResult?> getResult(String id) async {
-    return await _quizResultRepository.getResultById(id);
+  /// Get quiz result by ID (now uses fast, synchronous cache)
+  QuizResult? getResult(String id) {
+    return _quizResultRepository.getResultById(id);
   }
 
   Future<List<QuizResult>> getAllResults() async {

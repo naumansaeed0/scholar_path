@@ -1,10 +1,11 @@
+// lib/flows/common/onboarding_screen.dart
+
 import 'package:auto_route/auto_route.dart';
 import 'package:flutter/material.dart';
-import 'package:shared_preferences/shared_preferences.dart';
-import 'package:scholar_path/core/app_colors.dart';
-import 'package:scholar_path/core/app_constants.dart';
-import 'package:scholar_path/core/app_fonts.dart';
-import 'package:scholar_path/core/routes/app_router.dart'; // Make sure this path is correct
+import 'package:flutter/services.dart';
+import 'package:hive_flutter/hive_flutter.dart';
+import 'package:scholar_path/core/app_theme.dart';
+import 'package:scholar_path/core/routes/app_router.dart';
 
 @RoutePage()
 class OnboardingScreen extends StatefulWidget {
@@ -16,7 +17,7 @@ class OnboardingScreen extends StatefulWidget {
 
 class _OnboardingScreenState extends State<OnboardingScreen> {
   final PageController _controller = PageController();
-  int _index = 0;
+  int _currentIndex = 0;
 
   final List<_OnboardPageData> _pages = [
     const _OnboardPageData(
@@ -36,22 +37,26 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     ),
   ];
 
-  Future<void> _finish() async {
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setBool('seen_onboarding', true);
+  Future<void> _finishOnboarding() async {
+    final settingsBox = Hive.box('settings');
+    await settingsBox.put('seen_onboarding', true);
     if (!mounted) return;
     context.router.replace(const RoleSelectionRoute());
   }
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+
     return Scaffold(
-      backgroundColor: AppColors.background, // Use background color
+      backgroundColor: theme.colorScheme.background,
       appBar: AppBar(
-        // No title here, making it full-screen for onboarding impact
-        backgroundColor: Colors.transparent, // Transparent app bar
-        elevation: 0, // No shadow
-        toolbarHeight: 0, // Effectively hide the app bar visually
+        backgroundColor: Colors.transparent,
+        elevation: 0,
+        toolbarHeight: 0,
+        systemOverlayStyle: theme.brightness == Brightness.light
+            ? SystemUiOverlayStyle.dark
+            : SystemUiOverlayStyle.light,
       ),
       body: Column(
         children: [
@@ -59,76 +64,97 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
             child: PageView.builder(
               controller: _controller,
               itemCount: _pages.length,
-              onPageChanged: (i) => setState(() => _index = i),
-              itemBuilder: (context, i) => _OnboardPage(data: _pages[i]),
+              onPageChanged: (index) => setState(() => _currentIndex = index),
+              itemBuilder: (_, index) => _OnboardPage(data: _pages[index]),
             ),
           ),
-          Padding(
-            padding: const EdgeInsets.symmetric(
-              horizontal: AppConstants.screenPadding,
-              vertical: AppConstants.mediumSpacing,
-            ),
-            child: Row(
-              children: [
-                // Skip button - less prominent
-                TextButton(
-                  onPressed: _finish,
-                  style: TextButton.styleFrom(
-                    foregroundColor: AppColors.textSecondary, // Lighter color for skip
-                    textStyle: AppFonts.bodyLarge.copyWith(fontWeight: FontWeight.w500),
+          SafeArea(
+            child: Padding(
+              padding: const EdgeInsets.symmetric(
+                horizontal: AppConstants.screenPadding,
+                vertical: AppConstants.itemSpacing,
+              ),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  // Skip Button
+                  TextButton(
+                    onPressed: _finishOnboarding,
+                    style: theme.textButtonTheme.style?.copyWith(
+                      foregroundColor: MaterialStateProperty.all(
+                          theme.colorScheme.onSurface.withOpacity(0.6)),
+                    ),
+                    child: const Text('Skip'),
                   ),
-                  child: const Text('Skip'),
-                ),
-                const Spacer(),
-                // Dot Indicator
-                Row(
-                  children: List.generate(
-                    _pages.length,
-                        (i) => AnimatedContainer(
-                      duration: AppConstants.defaultAnimationDuration,
-                      width: i == _index ? 24 : 8, // Wider for current page
-                      height: 8,
-                      margin: const EdgeInsets.symmetric(horizontal: 4),
-                      decoration: BoxDecoration(
-                        borderRadius: BorderRadius.circular(AppConstants.radiusSmall), // Rounded corners
-                        color: i == _index ? AppColors.primary : AppColors.primaryLight.withOpacity(0.4),
-                      ),
+
+                  // Dot Indicator
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: List.generate(
+                      _pages.length,
+                          (index) => _buildDot(context, index == _currentIndex),
                     ),
                   ),
-                ),
-                const Spacer(),
-                // Next/Finish button
-                ElevatedButton(
-                  onPressed: () {
-                    if (_index < _pages.length - 1) {
-                      _controller.nextPage(
+
+                  // --- THIS IS THE FIX ---
+                  ElevatedButton(
+                    onPressed: () {
+                      if (_currentIndex < _pages.length - 1) {
+                        _controller.nextPage(
                           duration: AppConstants.defaultAnimationDuration,
-                          curve: Curves.easeOut);
-                    } else {
-                      _finish();
-                    }
-                  },
-                  // Use the ElevatedButton theme defined in app_theme.dart
-                  style: ElevatedButton.styleFrom(
-                    minimumSize: const Size(120, AppConstants.buttonHeight),
+                          curve: Curves.easeOutCubic,
+                        );
+                      } else {
+                        _finishOnboarding();
+                      }
+                    },
+                    // Override the style from the theme to give a specific size
+                    style: theme.elevatedButtonTheme.style?.copyWith(
+                      minimumSize: MaterialStateProperty.all(
+                        const Size(110, AppConstants.buttonHeight), // Give a fixed width
+                      ),
+                    ),
+                    child: Text(
+                      _currentIndex < _pages.length - 1 ? 'Next' : 'Get Started',
+                      style: theme.textTheme.labelLarge?.copyWith(
+                          color: theme.elevatedButtonTheme.style?.foregroundColor
+                              ?.resolve({}) ??
+                              Colors.white),
+                    ),
                   ),
-                  child: Text(_index < _pages.length - 1 ? 'Next' : 'Get Started'),
-                ),
-              ],
+                  // --------------------------
+                ],
+              ),
             ),
-          )
+          ),
         ],
+      ),
+    );
+  }
+
+  Widget _buildDot(BuildContext context, bool isActive) {
+    final theme = Theme.of(context);
+    return AnimatedContainer(
+      duration: AppConstants.defaultAnimationDuration,
+      margin: const EdgeInsets.symmetric(horizontal: 4.0),
+      height: 8.0,
+      width: isActive ? 24.0 : 8.0,
+      decoration: BoxDecoration(
+        color: isActive
+            ? theme.colorScheme.primary
+            : theme.colorScheme.primary.withOpacity(0.3),
+        borderRadius: BorderRadius.circular(AppConstants.radius),
       ),
     );
   }
 }
 
-// Data model for each onboarding page
+// --- Helper Widgets (_OnboardPageData, _OnboardPage) ---
+
 class _OnboardPageData {
   final String title;
   final String subtitle;
-  final String imagePath; // Path to the image asset
-
+  final String imagePath;
   const _OnboardPageData({
     required this.title,
     required this.subtitle,
@@ -136,47 +162,49 @@ class _OnboardPageData {
   });
 }
 
-// Widget to display each onboarding page content
 class _OnboardPage extends StatelessWidget {
   final _OnboardPageData data;
   const _OnboardPage({required this.data});
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final textTheme = theme.textTheme;
+    final colorScheme = theme.colorScheme;
+
     return Padding(
-      padding: const EdgeInsets.all(AppConstants.screenPaddingLarge),
+      padding: const EdgeInsets.symmetric(
+          horizontal: AppConstants.screenPadding * 1.5),
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
-        crossAxisAlignment: CrossAxisAlignment.center,
         children: [
-          // Image/Illustration
           Expanded(
-            flex: 3,
+            flex: 5,
             child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: AppConstants.screenPadding),
+              padding:
+              const EdgeInsets.only(bottom: AppConstants.largeSpacing),
               child: Image.asset(
                 data.imagePath,
                 fit: BoxFit.contain,
-                // You might want to constrain image size or aspect ratio
-                // height: MediaQuery.of(context).size.height * 0.4,
+                errorBuilder: (context, error, stackTrace) =>
+                const Center(child: Icon(Icons.image_not_supported, size: 100)),
               ),
             ),
           ),
-          const SizedBox(height: AppConstants.largeSpacing),
-          // Title
           Text(
             data.title,
-            style: AppFonts.headlineLarge.copyWith(color: AppColors.textPrimary),
+            style: textTheme.headlineMedium
+                ?.copyWith(color: colorScheme.onSurface),
             textAlign: TextAlign.center,
           ),
-          const SizedBox(height: AppConstants.smallSpacing),
-          // Subtitle
+          const SizedBox(height: AppConstants.itemSpacing),
           Text(
             data.subtitle,
-            style: AppFonts.bodyLarge.copyWith(color: AppColors.textSecondary),
+            style: textTheme.bodyLarge
+                ?.copyWith(color: colorScheme.onSurface.withOpacity(0.7)),
             textAlign: TextAlign.center,
           ),
-          const Spacer(flex: 1), // Pushes content towards center-top
+          const SizedBox(height: AppConstants.largeSpacing * 2),
         ],
       ),
     );

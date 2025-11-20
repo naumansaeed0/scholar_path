@@ -1,7 +1,9 @@
-// models/material_model.dart
-import 'package:cloud_firestore/cloud_firestore.dart';
+// lib/models/material_model.dart
 
-class MaterialModel {
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:equatable/equatable.dart';
+
+class MaterialModel extends Equatable {
   final String id;
   final String title;
   final String description;
@@ -12,9 +14,9 @@ class MaterialModel {
   final String? ownerStudentId; // when material is private to a student
   final DateTime createdAt;
   final bool archived;
-  final bool isApproved; // 🔹 NEW FIELD
+  final bool isApproved;
 
-  MaterialModel({
+  const MaterialModel({ // <-- Added const
     required this.id,
     required this.title,
     required this.description,
@@ -25,7 +27,7 @@ class MaterialModel {
     this.ownerStudentId,
     required this.createdAt,
     this.archived = false,
-    this.isApproved = false, // 🔹 NEW FIELD
+    this.isApproved = false,
   });
 
   factory MaterialModel.fromMap(Map<String, dynamic> map, String id) {
@@ -40,7 +42,7 @@ class MaterialModel {
       ownerStudentId: map['ownerStudentId'],
       createdAt: (map['createdAt'] as Timestamp?)?.toDate() ?? DateTime.now(),
       archived: map['archived'] ?? false,
-      isApproved: map['isApproved'] ?? false, // 🔹 NEW FIELD
+      isApproved: map['isApproved'] ?? false,
     );
   }
 
@@ -55,7 +57,7 @@ class MaterialModel {
       'ownerStudentId': ownerStudentId,
       'createdAt': createdAt,
       'archived': archived,
-      'isApproved': isApproved, // 🔹 NEW FIELD
+      'isApproved': isApproved,
     };
   }
 
@@ -70,7 +72,7 @@ class MaterialModel {
     String? ownerStudentId,
     DateTime? createdAt,
     bool? archived,
-    bool? isApproved, // 🔹 NEW FIELD
+    bool? isApproved,
   }) {
     return MaterialModel(
       id: id ?? this.id,
@@ -83,7 +85,22 @@ class MaterialModel {
       ownerStudentId: ownerStudentId ?? this.ownerStudentId,
       createdAt: createdAt ?? this.createdAt,
       archived: archived ?? this.archived,
-      isApproved: isApproved ?? this.isApproved, // 🔹 NEW FIELD
+      isApproved: isApproved ?? this.isApproved,
     );
   }
+
+  @override
+  List<Object?> get props => [
+    id,
+    title,
+    description,
+    fileUrl,
+    uploadedByUserId,
+    uploaderRole,
+    classId,
+    ownerStudentId,
+    createdAt,
+    archived,
+    isApproved
+  ];
 }

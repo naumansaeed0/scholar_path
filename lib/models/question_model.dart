@@ -1,12 +1,14 @@
-// models/question_model.dart
+// lib/models/question_model.dart
 
-class QuestionModel {
+import 'package:equatable/equatable.dart';
+
+class QuestionModel extends Equatable {
   final String id;
   final String text;
   final List<String> options;
   final int correctIndex;
 
-  QuestionModel({
+  const QuestionModel({ // <-- Added const
     required this.id,
     required this.text,
     required this.options,
@@ -29,4 +31,7 @@ class QuestionModel {
       'correctIndex': correctIndex,
     };
   }
+
+  @override
+  List<Object?> get props => [id, text, options, correctIndex];
 }

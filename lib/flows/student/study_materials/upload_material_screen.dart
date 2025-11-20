@@ -1,12 +1,24 @@
+// lib/flows/student/materials/upload_material_screen.dart
+
 import 'dart:io';
 import 'package:auto_route/auto_route.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
-import 'package:firebase_auth/firebase_auth.dart';
+import 'package:provider/provider.dart';
+import 'package:scholar_path/core/app_theme.dart';
 import 'package:scholar_path/core/routes/app_router.dart';
+import 'package:scholar_path/core/validators.dart';
+import 'package:scholar_path/flows/student/view_models/dashboard_view_model.dart';
+import 'package:scholar_path/flows/student/widgets/error_dialog.dart';
+import 'package:scholar_path/flows/student/widgets/loading_indicator.dart';
 import 'package:scholar_path/models/material_model.dart';
-import 'package:scholar_path/services/material_service.dart';
+import 'package:scholar_path/services/auth_service.dart';
+import 'package:scholar_path/services/generate_quiz_service.dart';
 import 'package:scholar_path/services/google_drive_service.dart';
+import 'package:scholar_path/services/material_service.dart';
+import 'package:scholar_path/widgets/common/custom_button.dart';
+import 'package:scholar_path/widgets/common/custom_text_field.dart';
+import 'package:uuid/uuid.dart';
 
 @RoutePage()
 class UploadMaterialScreen extends StatefulWidget {
@@ -18,132 +30,178 @@ class UploadMaterialScreen extends StatefulWidget {
 
 class _UploadMaterialScreenState extends State<UploadMaterialScreen> {
   final _formKey = GlobalKey<FormState>();
-  final titleController = TextEditingController();
-  final descriptionController = TextEditingController();
+  final _titleController = TextEditingController();
+  final _descriptionController = TextEditingController();
 
-  File? pickedFile;
-  String? fileType;
+  File? _pickedFile;
+  String? _fileName;
   bool _isUploading = false;
 
-  final MaterialService materialService = MaterialService();
-  final GoogleDriveService driveService = GoogleDriveService();
-
   Future<void> _pickFile() async {
-    final result = await FilePicker.platform.pickFiles(
-      type: FileType.custom,
-      allowedExtensions: ['pdf', 'doc', 'docx', 'mp4', 'mov'],
-    );
+    const allowedExtensions = ['pdf', 'doc', 'docx', 'mp4', 'mov'];
 
-    if (result != null && result.files.single.path != null) {
-      setState(() {
-        pickedFile = File(result.files.single.path!);
-        final ext = result.files.single.extension?.toLowerCase();
-        if (ext == 'pdf') fileType = 'PDF';
-        else if (ext == 'doc' || ext == 'docx') fileType = 'Word';
-        else if (ext == 'mp4' || ext == 'mov') fileType = 'Video';
-        else fileType = 'Other';
-      });
+    try {
+      final result = await FilePicker.platform.pickFiles(
+        type: FileType.custom,
+        allowedExtensions: allowedExtensions,
+      );
+
+      if (result != null && result.files.single.path != null) {
+        setState(() {
+          _pickedFile = File(result.files.single.path!);
+          _fileName = result.files.single.name;
+        });
+      }
+    } catch (e) {
+      _showFeedbackSnackBar('File picking failed: $e', isError: true);
     }
   }
 
   Future<void> _uploadFile() async {
-    if (!_formKey.currentState!.validate() || pickedFile == null || fileType == null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text("⚠️ Fill all fields and select a file.")),
-      );
+    if (!_formKey.currentState!.validate()) return;
+    if (_pickedFile == null) {
+      _showFeedbackSnackBar("Please select a file to upload.", isError: true);
       return;
     }
 
-    final user = FirebaseAuth.instance.currentUser;
+    final authService = context.read<AuthService>();
+    final driveService = context.read<GoogleDriveService>();
+    final materialService = context.read<MaterialService>();
+    final genQuizService = context.read<GenerateQuizService>();
+    final dashboardVM = context.read<DashboardViewModel>();
+    final user = authService.firebaseUser;
+
     if (user == null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text("You must be logged in to upload.")),
-      );
+      _showFeedbackSnackBar("You must be logged in to upload.", isError: true);
       return;
     }
 
     setState(() => _isUploading = true);
 
     try {
-      // Upload file to Google Drive
-      final driveFileId = await driveService.uploadFile(pickedFile!);
+      final driveFileUrl = await driveService.uploadFile(_pickedFile!);
+      if (driveFileUrl == null) throw Exception("Upload to Google Drive failed.");
 
-      if (driveFileId == null) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text("❌ Upload to Drive failed.")),
-        );
-        return;
-      }
-
-      // Construct MaterialModel (private to student)
+      final materialId = const Uuid().v4();
       final material = MaterialModel(
-        id: '', // Firestore will generate
-        title: titleController.text.trim(),
-        description: descriptionController.text.trim(),
+        id: materialId,
+        title: _titleController.text.trim(),
+        description: _descriptionController.text.trim(),
         uploadedByUserId: user.uid,
         uploaderRole: 'student',
         ownerStudentId: user.uid,
-        fileUrl: "https://drive.google.com/file/d/$driveFileId/view", // public link
+        fileUrl: driveFileUrl,
         createdAt: DateTime.now(),
+        isApproved: true,
       );
-
-      // Save material metadata in Firestore
       await materialService.addMaterial(material);
 
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text("✅ Upload successful!")),
-      );
-      context.router.pop();
-      context.router.pop();
-      context.router.push(const StudentMaterialListRoute());
+      try {
+        await genQuizService.generateQuiz(
+          materialId: materialId,
+          uploaderId: user.uid,
+        );
+        _showFeedbackSnackBar("Upload & AI Quiz Generation successful!", isError: false);
+      } catch (e) {
+        _showFeedbackSnackBar("Upload successful, but AI Quiz Generation failed: $e", isError: true);
+      }
+
+      await dashboardVM.loadCurrentStudent(user.uid);
+      if (mounted) context.router.pop();
+
     } catch (e) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text("Error: $e")),
-      );
+      if (mounted) showErrorDialog(context, "Upload Failed: ${e.toString()}");
     } finally {
       if (mounted) setState(() => _isUploading = false);
     }
   }
 
+  void _showFeedbackSnackBar(String message, {required bool isError}) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(message),
+        backgroundColor: isError ? Theme.of(context).colorScheme.error : AppColors.success,
+        behavior: SnackBarBehavior.floating,
+      ),
+    );
+  }
+
+  @override
+  void dispose() {
+    _titleController.dispose();
+    _descriptionController.dispose();
+    super.dispose();
+  }
+
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final textTheme = theme.textTheme;
+
     return Scaffold(
-      appBar: AppBar(title: const Text("Upload Material"), centerTitle: true),
+      appBar: AppBar(
+        title: const Text("Upload New Material"),
+        centerTitle: true,
+      ),
       body: SingleChildScrollView(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.all(AppConstants.screenPadding),
         child: Form(
           key: _formKey,
           child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              TextFormField(
-                controller: titleController,
-                decoration: const InputDecoration(labelText: 'Title'),
-                validator: (val) => val == null || val.isEmpty ? 'Required' : null,
+              CustomTextField(
+                controller: _titleController,
+                label: 'Title',
+                icon: Icons.title,
+                validator: Validators.validateField,
+                textInputAction: TextInputAction.next,
               ),
-              const SizedBox(height: 12),
-              TextFormField(
-                controller: descriptionController,
-                decoration: const InputDecoration(labelText: 'Description'),
-                validator: (val) => val == null || val.isEmpty ? 'Required' : null,
-                maxLines: 3,
+              const SizedBox(height: AppConstants.mediumSpacing),
+              CustomTextField(
+                controller: _descriptionController,
+                label: 'Description',
+                icon: Icons.description_outlined,
+                validator: Validators.validateField,
+                maxLines: 4,
+                textInputAction: TextInputAction.newline,
               ),
-              const SizedBox(height: 20),
-              ElevatedButton.icon(
+              const SizedBox(height: AppConstants.largeSpacing),
+
+              CustomButton(
+                text: _pickedFile == null ? 'Select File' : 'Change File',
                 onPressed: _pickFile,
-                icon: const Icon(Icons.attach_file),
-                label: Text(pickedFile == null ? "Pick File" : "Change File"),
+                isSecondary: true,
+                leadingIcon: Icons.attach_file_outlined,
               ),
-              if (pickedFile != null) ...[
-                const SizedBox(height: 8),
-                Text("Selected: ${pickedFile!.path.split('/').last}"),
+              if (_fileName != null) ...[
+                const SizedBox(height: AppConstants.itemSpacing),
+                Center(
+                  child: Text(
+                    "Selected: $_fileName",
+                    style: textTheme.bodyMedium?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+                    textAlign: TextAlign.center,
+                  ),
+                ),
               ],
-              const SizedBox(height: 20),
-              _isUploading
-                  ? const CircularProgressIndicator()
-                  : ElevatedButton(
-                onPressed: _uploadFile,
-                child: const Text("Upload"),
+              const SizedBox(height: AppConstants.largeSpacing * 1.5),
+
+              if (_isUploading)
+              // --- FIX: Removed 'message' parameter ---
+                const LoadingIndicator(),
+              if (!_isUploading)
+                CustomButton(
+                  text: 'Upload & Generate Quiz (AI)',
+                  onPressed: _uploadFile,
+                  leadingIcon: Icons.cloud_upload_outlined,
+                ),
+
+              const SizedBox(height: AppConstants.mediumSpacing),
+              Text(
+                "Note: Quiz generation requires a working FastAPI server.",
+                style: textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant.withOpacity(0.7)),
+                textAlign: TextAlign.center,
               ),
             ],
           ),

@@ -1,45 +1,64 @@
+// lib/flows/common/role_selection_screen.dart
+
 import 'package:auto_route/auto_route.dart';
 import 'package:flutter/material.dart';
-import 'package:scholar_path/core/app_constants.dart';
-import 'package:scholar_path/core/app_fonts.dart';
-import 'package:scholar_path/core/app_colors.dart';
+import 'package:scholar_path/core/app_theme.dart';
 import 'package:scholar_path/core/routes/app_router.dart';
 
 @RoutePage()
 class RoleSelectionScreen extends StatelessWidget {
   const RoleSelectionScreen({super.key});
 
-  Widget _roleCard(BuildContext context, {
-    required String title,
-    required IconData icon,
-    required VoidCallback onTap,
-  }) {
+  /// Builds a tappable card for selecting a user role.
+  Widget _buildRoleCard(
+      BuildContext context, {
+        required String title,
+        required IconData icon,
+        required VoidCallback onTap,
+      }) {
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+    final textTheme = theme.textTheme;
+    final cardTheme = theme.cardTheme;
+
     return Card(
-      elevation: AppConstants.cardElevation,
-      shape: RoundedRectangleBorder(
+      // Use theme properties for card
+      elevation: cardTheme.elevation ?? AppConstants.cardElevation,
+      shape: cardTheme.shape ?? RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(AppConstants.radiusLarge),
       ),
       child: InkWell(
         borderRadius: BorderRadius.circular(AppConstants.radiusLarge),
         onTap: onTap,
         child: Padding(
-          padding: const EdgeInsets.all(AppConstants.screenPaddingLarge),
+          padding: EdgeInsets.symmetric(
+              horizontal: AppConstants.screenPadding,
+              vertical: AppConstants.largeSpacing), // Adjusted padding
           child: Column(
-            mainAxisSize: MainAxisSize.min,
+            mainAxisSize: MainAxisSize.min, // Fit content
             children: [
-              // Container for the icon with a background color
+              // Icon Container with theme color
               Container(
-                padding: const EdgeInsets.all(AppConstants.itemSpacing),
+                padding: const EdgeInsets.all(AppConstants.itemSpacing * 1.5), // Larger padding
                 decoration: BoxDecoration(
-                  color: AppColors.primary.withValues(alpha: 0.1),
+                  // Use primary color with low opacity
+                  color: colorScheme.primary.withOpacity(0.1),
+                  // Use large radius from theme constants
                   borderRadius: BorderRadius.circular(AppConstants.radiusLarge),
                 ),
-                child: Icon(icon, size: 48, color: AppColors.primary),
+                child: Icon(
+                    icon,
+                    size: 48, // Consistent icon size
+                    color: colorScheme.primary), // Use primary color
               ),
-              const SizedBox(height: AppConstants.mediumSpacing),
+              SizedBox(height: AppConstants.mediumSpacing),
               Text(
                 title,
-                style: AppFonts.titleLarge.copyWith(color: AppColors.textPrimary),
+                // Use theme text style
+                style: textTheme.titleLarge?.copyWith(
+                  color: colorScheme.onSurface, // Use onSurface color
+                  fontWeight: FontWeight.w600, // Slightly bolder
+                ),
               ),
             ],
           ),
@@ -50,58 +69,91 @@ class RoleSelectionScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context); // Get theme
+    final textTheme = theme.textTheme;
+    final colorScheme = theme.colorScheme;
+
     return Scaffold(
+      backgroundColor: colorScheme.background, // Use theme background
       appBar: AppBar(
+        // Use AppBar theme defaults
         title: const Text('Select Your Role'),
         centerTitle: true,
-        backgroundColor: AppColors.background,
+        // Let the theme handle background, elevation, text styles
+        backgroundColor: Colors.transparent, // Make AppBar transparent
         elevation: 0,
-        iconTheme: const IconThemeData(color: AppColors.textPrimary),
-        titleTextStyle: AppFonts.titleLarge.copyWith(color: AppColors.textPrimary),
+        foregroundColor: colorScheme.onBackground, // Ensure icons/text are visible
       ),
-      body: Padding(
-        padding: const EdgeInsets.all(AppConstants.screenPaddingLarge),
+      body: SafeArea( // Ensure content is within safe area
         child: Center(
-          child: SingleChildScrollView(
+          child: SingleChildScrollView( // Allow scrolling on smaller devices
+            padding: const EdgeInsets.all(AppConstants.screenPadding * 1.5), // More padding
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                const Text(
+                Text(
                   'Welcome!',
-                  style: AppFonts.headlineLarge,
+                  // Use theme display style
+                  style: textTheme.headlineLarge?.copyWith(
+                    color: colorScheme.primary,
+                  ),
                   textAlign: TextAlign.center,
                 ),
-                const SizedBox(height: AppConstants.smallSpacing),
+                const SizedBox(height: AppConstants.itemSpacing),
                 Text(
                   'Please select your role to continue.',
-                  style: AppFonts.bodyLarge.copyWith(color: AppColors.textSecondary),
+                  // Use theme body style with secondary color
+                  style: textTheme.bodyLarge?.copyWith(
+                    color: colorScheme.onSurface.withOpacity(0.7),
+                  ),
                   textAlign: TextAlign.center,
                 ),
-                const SizedBox(height: AppConstants.largeSpacing * 2),
+                SizedBox(height: AppConstants.largeSpacing * 2.5), // More spacing
+
+                // Responsive Layout for Role Cards
                 LayoutBuilder(
                   builder: (context, constraints) {
-                    final isWide = constraints.maxWidth > 700;
-                    if (isWide) {
-                      return Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          _buildRoleCardWithSpacing(context, 'Student', Icons.school_rounded, () => context.router.push(const StudentLoginRoute())),
-                          _buildRoleCardWithSpacing(context, 'Teacher', Icons.person_rounded, () => context.router.push(const TeacherLoginRoute())),
-                          _buildRoleCardWithSpacing(context, 'Admin', Icons.admin_panel_settings_rounded, () => context.router.push(const AdminLoginRoute())),
-                        ],
-                      );
-                    } else {
-                      return Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          _buildRoleCardWithSpacing(context, 'Student', Icons.school_rounded, () => context.router.push(const StudentLoginRoute()), isVertical: true),
-                          _buildRoleCardWithSpacing(context, 'Teacher', Icons.person_rounded, () => context.router.push(const TeacherLoginRoute()), isVertical: true),
-                          _buildRoleCardWithSpacing(context, 'Admin', Icons.admin_panel_settings_rounded, () => context.router.push(const AdminLoginRoute()), isVertical: true),
-                        ],
-                      );
-                    }
+                    // Use a simpler breakpoint, adjust as needed
+                    final bool isWide = constraints.maxWidth > 650;
+
+                    // Common data for cards
+                    final roles = [
+                      {'title': 'Student', 'icon': Icons.school_outlined, 'route': const StudentLoginRoute()},
+                      {'title': 'Teacher', 'icon': Icons.person_outline, 'route': const TeacherLoginRoute()},
+                      {'title': 'Admin', 'icon': Icons.admin_panel_settings_outlined, 'route': const AdminLoginRoute()},
+                    ];
+
+                    // Build the cards
+                    final cards = roles.map((role) => Padding(
+                      padding: EdgeInsets.symmetric(
+                        horizontal: isWide ? AppConstants.itemSpacing : 0,
+                        vertical: isWide ? 0 : AppConstants.itemSpacing,
+                      ),
+                      child: SizedBox(
+                        // Make cards expand vertically in Column, fixed width in Row
+                        width: isWide ? 200 : double.infinity,
+                        child: _buildRoleCard(
+                          context,
+                          title: role['title'] as String,
+                          icon: role['icon'] as IconData,
+                          onTap: () => context.router.push(role['route'] as PageRouteInfo),
+                        ),
+                      ),
+                    )).toList();
+
+                    // Display as Row or Column
+                    return isWide
+                        ? Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: cards,
+                    )
+                        : Column(
+                      mainAxisSize: MainAxisSize.min, // Important for Column in Center
+                      children: cards,
+                    );
                   },
                 ),
+                SizedBox(height: AppConstants.largeSpacing), // Spacing at bottom
               ],
             ),
           ),
@@ -109,23 +161,4 @@ class RoleSelectionScreen extends StatelessWidget {
       ),
     );
   }
-
-  Widget _buildRoleCardWithSpacing(BuildContext context, String title, IconData icon, VoidCallback onTap, {bool isVertical = false}) {
-    return Padding(
-      padding: isVertical
-          ? const EdgeInsets.symmetric(vertical: AppConstants.itemSpacing)
-          : const EdgeInsets.symmetric(horizontal: AppConstants.itemSpacing),
-      child: SizedBox(
-        width: isVertical ? double.infinity : 200,
-        child: _roleCard(
-          context,
-          title: title,
-          icon: icon,
-          onTap: onTap,
-        ),
-      ),
-    );
-  }
 }
-
-

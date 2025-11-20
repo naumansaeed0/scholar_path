@@ -1,7 +1,9 @@
-// models/student.dart
-import 'package:cloud_firestore/cloud_firestore.dart';
+// lib/models/student_model.dart
 
-class Student {
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:equatable/equatable.dart'; // <-- 1. IMPORT
+
+class Student extends Equatable { // <-- 2. EXTEND EQUATABLE
   final String id;
   final String name;
   final String email;
@@ -12,7 +14,7 @@ class Student {
   final DateTime joinedAt;
   final bool archived;
 
-  Student({
+  const Student({ // <-- Add 'const' for performance
     required this.id,
     required this.name,
     required this.email,
@@ -51,7 +53,6 @@ class Student {
     };
   }
 
-  // ✅ Added copyWith
   Student copyWith({
     String? id,
     String? name,
@@ -75,4 +76,18 @@ class Student {
       archived: archived ?? this.archived,
     );
   }
+
+  // <-- 3. ADD PROPS
+  @override
+  List<Object?> get props => [
+    id,
+    name,
+    email,
+    role,
+    profileImageUrl,
+    semesterId,
+    classIds,
+    joinedAt,
+    archived
+  ];
 }

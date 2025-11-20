@@ -1,7 +1,7 @@
+// lib/flows/admin/widgets/class_card.dart
+
 import 'package:flutter/material.dart';
-import 'package:scholar_path/core/app_colors.dart';
-import 'package:scholar_path/core/app_fonts.dart';
-import 'package:scholar_path/core/app_constants.dart';
+import 'package:scholar_path/core/app_theme.dart';
 import 'package:scholar_path/models/class_model.dart';
 
 class ClassCard extends StatelessWidget {
@@ -22,68 +22,57 @@ class ClassCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final textTheme = theme.textTheme;
+    final colorScheme = theme.colorScheme;
+    final cardTheme = theme.cardTheme;
+
     return Card(
-      margin: const EdgeInsets.symmetric(vertical: 8.0),
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(AppConstants.radiusLarge),
+      margin: const EdgeInsets.symmetric(
+        vertical: AppConstants.smallSpacing,
+        horizontal: AppConstants.screenPadding,
       ),
-      elevation: AppConstants.cardElevation,
+      shape: cardTheme.shape,
+      elevation: cardTheme.elevation,
       child: InkWell(
         borderRadius: BorderRadius.circular(AppConstants.radiusLarge),
         onTap: onTap,
         child: Padding(
-          padding: const EdgeInsets.all(AppConstants.cardPadding),
+          padding: const EdgeInsets.all(AppConstants.mediumSpacing), // Consistent padding
           child: Row(
             children: [
-              const Icon(
-                Icons.school_rounded,
-                size: AppConstants.iconSize,
-                color: AppColors.primary,
+              CircleAvatar( // Changed to CircleAvatar for better UI
+                backgroundColor: colorScheme.primary.withOpacity(0.1),
+                child: Icon(
+                  Icons.school_outlined, // Use outline icon
+                  size: AppConstants.iconSize,
+                  color: colorScheme.primary,
+                ),
               ),
-              const SizedBox(width: 16),
+              const SizedBox(width: AppConstants.mediumSpacing),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    // Class name
                     Text(
                       classData.name,
-                      style: AppFonts.titleLarge,
+                      style: textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
                     ),
-                    const SizedBox(height: 6),
+                    const SizedBox(height: AppConstants.smallSpacing),
 
-                    // Semester
                     if (semesterName.isNotEmpty)
-                      Text(
-                        'Semester: $semesterName',
-                        style: AppFonts.bodyMedium,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-
-                    // Teacher
+                      _buildInfoRow(theme, Icons.calendar_today_outlined, 'Semester: $semesterName'),
                     if (teacherName.isNotEmpty)
-                      Text(
-                        'Teacher: $teacherName',
-                        style: AppFonts.bodySmall,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
+                      _buildInfoRow(theme, Icons.person_outline, 'Teacher: $teacherName'),
 
-                    const SizedBox(height: 8),
+                    const SizedBox(height: AppConstants.itemSpacing),
 
                     // Stats row
                     Row(
                       children: [
-                        const Icon(Icons.person, size: 14, color: AppColors.textSecondary),
-                        const SizedBox(width: 6),
-                        Text('${classData.studentIds.length} students',
-                            style: AppFonts.bodySmall),
-                        const SizedBox(width: 12),
-                        const Icon(Icons.quiz, size: 14, color: AppColors.textSecondary),
-                        const SizedBox(width: 6),
-                        Text('${classData.quizIds.length} quizzes',
-                            style: AppFonts.bodySmall),
+                        _buildStatChip(theme, Icons.people_outline, '${classData.studentIds.length} students'),
+                        const SizedBox(width: AppConstants.smallSpacing),
+                        _buildStatChip(theme, Icons.quiz_outlined, '${classData.quizIds.length} quizzes'),
                       ],
                     ),
                   ],
@@ -92,12 +81,46 @@ class ClassCard extends StatelessWidget {
 
               if (onDelete != null)
                 IconButton(
-                  icon: const Icon(Icons.delete, color: AppColors.error),
+                  icon: Icon(Icons.delete_outline, color: colorScheme.error),
                   onPressed: onDelete,
                 ),
             ],
           ),
         ),
+      ),
+    );
+  }
+
+  Widget _buildInfoRow(ThemeData theme, IconData icon, String text) {
+    return Row(
+      children: [
+        Icon(icon, size: 14, color: theme.colorScheme.onSurfaceVariant),
+        const SizedBox(width: AppConstants.smallSpacing),
+        Expanded(
+          child: Text(
+            text,
+            style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildStatChip(ThemeData theme, IconData icon, String text) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+      decoration: BoxDecoration(
+        color: theme.colorScheme.surfaceVariant.withOpacity(0.5),
+        borderRadius: BorderRadius.circular(AppConstants.radiusSmall),
+      ),
+      child: Row(
+        children: [
+          Icon(icon, size: 12, color: theme.colorScheme.onSurfaceVariant),
+          const SizedBox(width: 4),
+          Text(text, style: theme.textTheme.labelSmall),
+        ],
       ),
     );
   }

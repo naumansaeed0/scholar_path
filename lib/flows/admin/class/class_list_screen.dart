@@ -1,125 +1,114 @@
-// flows/admin/class/class_list_screen.dart
+// lib/flows/admin/class/class_list_screen.dart
+
 import 'package:auto_route/auto_route.dart';
-import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+import 'package:scholar_path/core/app_theme.dart';
+import 'package:scholar_path/core/routes/app_router.dart';
 import 'package:scholar_path/flows/admin/widgets/class_card.dart';
+import 'package:scholar_path/flows/admin/widgets/empty_state_widget.dart';
+import 'package:scholar_path/flows/student/widgets/loading_indicator.dart';
+import 'package:scholar_path/models/class_model.dart';
+import 'package:scholar_path/models/semester_model.dart';
+import 'package:scholar_path/models/teacher_model.dart';
 import 'package:scholar_path/services/class_service.dart';
 import 'package:scholar_path/services/semester_service.dart';
 import 'package:scholar_path/services/teacher_service.dart';
-import 'package:scholar_path/models/class_model.dart';
-import 'package:scholar_path/core/app_colors.dart';
-import 'package:scholar_path/core/app_constants.dart';
-import 'package:scholar_path/core/app_fonts.dart';
-import 'package:scholar_path/core/routes/app_router.dart';
+import 'package:scholar_path/widgets/common_drawer.dart';
 
 @RoutePage()
-class ClassListScreen extends StatelessWidget {
+class ClassListScreen extends StatefulWidget {
   const ClassListScreen({super.key});
 
-  Future<String> _getSemesterName(String semesterId) async {
-    if (semesterId.isEmpty) return "Not Assigned";
-    final semester = await SemesterService().getSemester(semesterId);
-    return semester?.name ?? "Not Assigned";
+  @override
+  State<ClassListScreen> createState() => _ClassListScreenState();
+}
+
+class _ClassListScreenState extends State<ClassListScreen> {
+  // Lookups to prevent N+1 queries
+  List<Semester> _semesters = [];
+  List<Teacher> _teachers = [];
+  bool _isLoadingLookups = true;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _loadDependencies());
   }
 
-  Future<String> _getTeacherName(String teacherId) async {
-    if (teacherId.isEmpty) return "Not Assigned";
-    final teacher = await TeacherService().getTeacher(teacherId);
-    return teacher?.name ?? "Not Assigned";
+  Future<void> _loadDependencies() async {
+    if (!mounted) return;
+    setState(() => _isLoadingLookups = true);
+
+    try {
+      final results = await Future.wait([
+        context.read<SemesterService>().getAllSemesters(),
+        context.read<TeacherService>().getAllTeachers(),
+      ]);
+
+      if (mounted) {
+        setState(() {
+          _semesters = results[0] as List<Semester>;
+          _teachers = results[1] as List<Teacher>;
+          _isLoadingLookups = false;
+        });
+      }
+    } catch (e) {
+      if (mounted) setState(() => _isLoadingLookups = false);
+      debugPrint("Error loading dependencies: $e");
+    }
+  }
+
+  String _getSemesterName(String id) {
+    try { return _semesters.firstWhere((s) => s.id == id).name; }
+    catch (_) { return "N/A"; }
+  }
+
+  String _getTeacherName(String id) {
+    try { return _teachers.firstWhere((t) => t.id == id).name; }
+    catch (_) { return "N/A"; }
   }
 
   @override
   Widget build(BuildContext context) {
+    final classService = context.read<ClassService>();
+
     return Scaffold(
       appBar: AppBar(
         title: const Text('Classes'),
-        backgroundColor: AppColors.primary,
-        foregroundColor: Colors.white,
         actions: [
           IconButton(
-            icon: const Icon(Icons.add),
+            icon: const Icon(Icons.add_circle_outline),
             onPressed: () => context.router.push(const AddClassRoute()),
           ),
         ],
       ),
-      body: StreamBuilder<QuerySnapshot>(
-        stream: ClassService().getAllClassesStream(),
+      drawer: const CommonDrawer(),
+      body: _isLoadingLookups
+          ? const LoadingIndicator()
+          : StreamBuilder<List<ClassModel>>(
+        stream: classService.getAllClassesStream(),
         builder: (context, snapshot) {
-          if (snapshot.connectionState == ConnectionState.waiting) {
-            return const Center(child: CircularProgressIndicator());
+          if (snapshot.connectionState == ConnectionState.waiting) return const LoadingIndicator();
+          if (!snapshot.hasData || snapshot.data!.isEmpty) {
+            return const EmptyStateWidget(message: "No classes found.", icon: Icons.class_outlined);
           }
-          
-          if (snapshot.hasError) {
-            return Center(child: Text('Error: ${snapshot.error}'));
-          }
-          
-          if (!snapshot.hasData || snapshot.data!.docs.isEmpty) {
-            return Center(
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Icon(
-                    Icons.class_,
-                    size: 64,
-                    color: AppColors.textSecondary,
-                  ),
-                  const SizedBox(height: AppConstants.mediumSpacing),
-                  Text(
-                    'No classes found',
-                    style: AppFonts.titleLarge.copyWith(
-                      color: AppColors.textSecondary,
-                    ),
-                  ),
-                  const SizedBox(height: AppConstants.smallSpacing),
-                  Text(
-                    'Create your first class to get started',
-                    style: AppFonts.bodyMedium.copyWith(
-                      color: AppColors.textSecondary,
-                    ),
-                  ),
-                ],
-              ),
-            );
-          }
-          
-          final classes = snapshot.data!.docs
-              .map((doc) => ClassModel.fromMap(doc.data() as Map<String, dynamic>, doc.id))
-              .toList()
-            ..sort((a, b) => a.name.compareTo(b.name));
-          
+
+          final classes = snapshot.data!..sort((a, b) => a.name.compareTo(b.name));
+
           return ListView.builder(
-            padding: const EdgeInsets.all(AppConstants.screenPadding),
+            padding: const EdgeInsets.all(AppConstants.screenPadding / 2),
             itemCount: classes.length,
             itemBuilder: (context, index) {
               final classModel = classes[index];
-              return FutureBuilder(
-                future: Future.wait([
-                  _getSemesterName(classModel.semesterId),
-                  _getTeacherName(classModel.teacherId),
-                ]),
-                builder: (context, AsyncSnapshot<List<dynamic>> snapshot) {
-                  if (!snapshot.hasData) {
-                    return const Padding(
-                      padding: EdgeInsets.all(8.0),
-                      child: LinearProgressIndicator(),
-                    );
-                  }
-                  
-                  final semesterName = snapshot.data![0] as String;
-                  final teacherName = snapshot.data![1] as String;
-                  
-                  return ClassCard(
-                    classData: classModel,
-                    semesterName: semesterName,
-                    teacherName: teacherName,
-                    onTap: () {
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(
-                          content: Text("Class details for ${classModel.name}"),
-                        ),
-                      );
-                    },
-                  );
+              return ClassCard(
+                classData: classModel,
+                semesterName: _getSemesterName(classModel.semesterId),
+                teacherName: _getTeacherName(classModel.teacherId),
+                onTap: () {}, // Optional detail view
+                onDelete: () async {
+                  // TODO: Add confirmation
+                  await classService.deleteClass(classModel.id);
                 },
               );
             },

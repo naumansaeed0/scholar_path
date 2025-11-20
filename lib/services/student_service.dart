@@ -1,19 +1,30 @@
+// lib/services/student_service.dart
+
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:scholar_path/models/student_model.dart';
 import 'package:scholar_path/repositories/student_repository.dart';
 
 class StudentService {
-  final StudentRepository _studentRepository = StudentRepository();
-  final CollectionReference _studentsCollection = FirebaseFirestore.instance.collection('students');
+  final StudentRepository _studentRepository;
+  final CollectionReference _studentsCollection =
+  FirebaseFirestore.instance.collection('students');
+
+  // Constructor for Dependency Injection
+  StudentService(this._studentRepository);
 
   /// Add a new student
   Future<void> addStudent(Student student) async {
     await _studentRepository.addStudent(student);
   }
 
-  /// Get a student by ID
-  Future<Student?> getStudentById(String id) async {
-    return await _studentRepository.getStudentById(id);
+  /// Get a student by ID (now uses fast, synchronous cache)
+  Student? getStudentById(String id) {
+    return _studentRepository.getStudentById(id);
+  }
+
+  /// Wraps the synchronous getStudentById method in a Future for use with Future.wait.
+  Future<Student?> getStudentByIdFuture(String id) async {
+    return getStudentById(id);
   }
 
   /// Get all students
@@ -41,25 +52,43 @@ class StudentService {
     await _studentRepository.deleteStudent(id);
   }
 
-  // Stream methods for real-time updates
+  // --- REFACTORED STREAM METHODS ---
 
-  /// Stream a single student by ID
-  Stream<DocumentSnapshot> getStudentStream(String id) {
-    return _studentsCollection.doc(id).snapshots();
+  /// Stream a single student by ID (returns a typed object)
+  Stream<Student?> getStudentStream(String id) {
+    return _studentsCollection.doc(id).snapshots().map((doc) {
+      if (!doc.exists) return null;
+      return Student.fromMap(doc.data() as Map<String, dynamic>, doc.id);
+    });
   }
 
-  /// Stream all students
-  Stream<QuerySnapshot> getAllStudentsStream() {
-    return _studentsCollection.snapshots();
+  /// Stream all students (returns a typed list)
+  Stream<List<Student>> getAllStudentsStream() {
+    return _studentsCollection.snapshots().map((snapshot) => snapshot.docs
+        .map((doc) =>
+        Student.fromMap(doc.data() as Map<String, dynamic>, doc.id))
+        .toList());
   }
 
   /// Stream students enrolled in a specific class
-  Stream<QuerySnapshot> getStudentsByClassStream(String classId) {
-    return _studentsCollection.where('classIds', arrayContains: classId).snapshots();
+  Stream<List<Student>> getStudentsByClassStream(String classId) {
+    return _studentsCollection
+        .where('classIds', arrayContains: classId)
+        .snapshots()
+        .map((snapshot) => snapshot.docs
+        .map((doc) =>
+        Student.fromMap(doc.data() as Map<String, dynamic>, doc.id))
+        .toList());
   }
 
   /// Stream students enrolled in a specific semester
-  Stream<QuerySnapshot> getStudentsBySemesterStream(String semesterId) {
-    return _studentsCollection.where('semesterId', isEqualTo: semesterId).snapshots();
+  Stream<List<Student>> getStudentsBySemesterStream(String semesterId) {
+    return _studentsCollection
+        .where('semesterId', isEqualTo: semesterId)
+        .snapshots()
+        .map((snapshot) => snapshot.docs
+        .map((doc) =>
+        Student.fromMap(doc.data() as Map<String, dynamic>, doc.id))
+        .toList());
   }
 }

@@ -1,8 +1,8 @@
-// lib/flows/admin/widgets/semester_card.dart (FIXED AND COMPLETE)
+// lib/flows/admin/widgets/semester_card.dart
 
 import 'package:flutter/material.dart';
-import 'package:scholar_path/core/app_colors.dart';
-import 'package:scholar_path/core/app_fonts.dart';
+import 'package:intl/intl.dart'; // Import for date formatting
+import 'package:scholar_path/core/app_theme.dart';
 import 'package:scholar_path/models/semester_model.dart';
 
 class SemesterCard extends StatelessWidget {
@@ -23,34 +23,51 @@ class SemesterCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    String _formatDate(DateTime date) {
-      return "${date.day}/${date.month}/${date.year}";
-    }
+    final theme = Theme.of(context);
+    final textTheme = theme.textTheme;
+    final colorScheme = theme.colorScheme;
+    final cardTheme = theme.cardTheme;
+    final String formattedStart = DateFormat.yMMMd().format(semester.startDate);
+    final String formattedEnd = DateFormat.yMMMd().format(semester.endDate);
 
     return Card(
-      margin: const EdgeInsets.symmetric(vertical: 8.0),
+      margin: const EdgeInsets.symmetric(
+        vertical: AppConstants.smallSpacing,
+        horizontal: AppConstants.screenPadding,
+      ),
+      shape: cardTheme.shape,
+      elevation: cardTheme.elevation,
       child: ListTile(
-        leading: const Icon(Icons.calendar_month, color: AppColors.primary),
+        leading: CircleAvatar( // Changed to CircleAvatar
+          backgroundColor: colorScheme.primary.withOpacity(0.1),
+          child: Icon(Icons.calendar_month_outlined, color: colorScheme.primary),
+        ),
         title: Text(
           semester.name,
-          style: AppFonts.titleLarge,
+          style: textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
         ),
         subtitle: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text("Start: ${_formatDate(semester.startDate)}", style: AppFonts.bodyMedium),
-            Text("End: ${_formatDate(semester.endDate)}", style: AppFonts.bodyMedium),
-            Text("Status: $status", style: AppFonts.bodyMedium),
-            Text("Classes: $classCount", style: AppFonts.bodyMedium),
+            const SizedBox(height: AppConstants.smallSpacing),
+            Text(
+              "$formattedStart - $formattedEnd",
+              style: textTheme.bodyMedium?.copyWith(color: colorScheme.onSurfaceVariant),
+            ),
+            const SizedBox(height: AppConstants.smallSpacing / 2),
+            Text(
+              "Status: $status  •  Classes: $classCount",
+              style: textTheme.bodySmall?.copyWith(color: colorScheme.onSurfaceVariant),
+            ),
           ],
         ),
         onTap: onTap,
         trailing: onDelete != null
             ? IconButton(
-                icon: const Icon(Icons.delete, color: AppColors.error),
-                onPressed: onDelete,
-              )
-            : null,
+          icon: Icon(Icons.delete_outline, color: colorScheme.error),
+          onPressed: onDelete,
+        )
+            : const Icon(Icons.arrow_forward_ios, size: 16),
       ),
     );
   }

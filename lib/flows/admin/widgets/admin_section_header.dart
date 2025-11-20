@@ -1,6 +1,7 @@
+// lib/flows/admin/widgets/admin_section_header.dart
+
 import 'package:flutter/material.dart';
-import 'package:scholar_path/core/app_fonts.dart';
-import 'package:scholar_path/core/app_colors.dart';
+import 'package:scholar_path/core/app_theme.dart';
 
 class AdminSectionHeader extends StatelessWidget {
   final String title;
@@ -9,11 +10,24 @@ class AdminSectionHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final textTheme = theme.textTheme;
+    final colorScheme = theme.colorScheme;
+
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 12.0, horizontal: 8.0),
+      // Use standard padding
+      padding: const EdgeInsets.fromLTRB(
+        AppConstants.screenPadding, // Horizontal
+        AppConstants.mediumSpacing, // Top
+        AppConstants.screenPadding, // Horizontal
+        AppConstants.smallSpacing,  // Bottom
+      ),
       child: Text(
         title,
-        style: AppFonts.titleLarge.copyWith(color: AppColors.textPrimary),
+        style: textTheme.titleLarge?.copyWith( // Use theme style
+          color: colorScheme.primary, // Use theme color
+          fontWeight: FontWeight.bold, // Make it stand out
+        ),
       ),
     );
   }

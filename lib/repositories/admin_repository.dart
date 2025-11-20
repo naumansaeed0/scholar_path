@@ -1,63 +1,104 @@
+// lib/repositories/admin_repository.dart
+
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:hive_flutter/hive_flutter.dart';
+import 'package:scholar_path/core/firebase_error_handler.dart';
 import 'package:scholar_path/models/admin_model.dart';
 
 class AdminRepository {
-  // Reference to the top-level 'admins' collection
   final CollectionReference _admins =
-  FirebaseFirestore.instance.collection('admins');
+      FirebaseFirestore.instance.collection('admins');
+  final Box<Admin> _adminBox = Hive.box<Admin>('admins');
 
-  // -------------------------------------------------------------------
-  // READ OPERATION: Find an admin by the user's Firebase Auth UID.
-  // This is the function that needed the fix.
-  // -------------------------------------------------------------------
-  Future<Admin?> getAdminById(String uid) async {
-    // We now query the collection where the field 'id' matches the provided UID.
-    final querySnapshot = await _admins
-        .where('id', isEqualTo: uid)
-        .limit(1) // Limit to 1, as the ID should be unique
-        .get();
+  Admin? getAdminById(String id) {
+    final cachedAdmin = _adminBox.get(id);
+    _fetchAndUpdateCache(id);
+    return cachedAdmin;
+  }
 
-    if (querySnapshot.docs.isEmpty) {
-      // No document found where the 'id' field matches the UID
+  /// Wraps synchronous getAdminById in a Future
+  Future<Admin?> getAdminByIdFuture(String id) async {
+    return getAdminById(id);
+  }
+
+  /// --- ADD THIS NEW METHOD ---
+  /// Fetches admin from network, bypassing cache.
+  Future<Admin?> getAdminByIdFromNetwork(String id) async {
+    try {
+      final doc = await _admins.doc(id).get();
+      if (doc.exists) {
+        final admin = Admin.fromMap(doc.data() as Map<String, dynamic>, doc.id);
+        await _adminBox.put(id, admin); // Update cache
+        return admin;
+      }
+      return null;
+    } on FirebaseException catch (e) {
+      print(
+          "❌ AdminRepository - getAdminByIdFromNetwork Error: ${FirebaseErrorHandler.getMessage(e.code)}");
       return null;
     }
-
-    // Since we limited to 1, we safely take the first document
-    final doc = querySnapshot.docs.first;
-    // The document ID (e.g., 'admin_001') is passed along with the data
-    return Admin.fromMap(doc.data() as Map<String, dynamic>, doc.id);
   }
-  // -------------------------------------------------------------------
-  // END OF FIX
-  // -------------------------------------------------------------------
 
-  // The rest of the functions likely rely on the Document ID
-  // (e.g., 'admin_001') for creation/update/delete.
-  // This is a common pattern when you use descriptive IDs instead of UIDs.
+  /// Private helper to fetch from Firebase and update the cache.
+  Future<void> _fetchAndUpdateCache(String id) async {
+    try {
+      final doc = await _admins.doc(id).get();
+      if (doc.exists) {
+        final admin = Admin.fromMap(doc.data() as Map<String, dynamic>, doc.id);
+        await _adminBox.put(id, admin);
+      }
+    } on FirebaseException catch (e) {
+      print(
+          "❌ AdminRepository - _fetchAndUpdateCache Error: ${FirebaseErrorHandler.getMessage(e.code)}");
+    }
+  }
 
-  // Note: These functions assume that the Admin object contains the
-  // *document ID* (e.g., 'admin_001') in its 'id' property,
-  // NOT the Firebase Auth UID.
-
+  /// Add new admin
   Future<void> addAdmin(Admin admin) async {
-    // Assuming admin.id holds the desired DOCUMENT ID (e.g., 'admin_001')
-    await _admins.doc(admin.id).set(admin.toMap());
+    try {
+      await _admins.doc(admin.id).set(admin.toMap());
+      await _adminBox.put(admin.id, admin);
+    } on FirebaseException catch (e) {
+      print(
+          "❌ AdminRepository - addAdmin Error: ${FirebaseErrorHandler.getMessage(e.code)}");
+    }
   }
+
+  /// Update admin data
+  Future<void> updateAdmin(Admin admin) async {
+    try {
+      await _admins.doc(admin.id).update(admin.toMap());
+      await _adminBox.put(admin.id, admin);
+    } on FirebaseException catch (e) {
+      print(
+          "❌ AdminRepository - updateAdmin Error: ${FirebaseErrorHandler.getMessage(e.code)}");
+    }
+  }
+
+  /// Delete admin by ID
+  Future<void> deleteAdmin(String id) async {
+    try {
+      await _admins.doc(id).delete();
+      await _adminBox.delete(id);
+    } on FirebaseException catch (e) {
+      print(
+          "❌ AdminRepository - deleteAdmin Error: ${FirebaseErrorHandler.getMessage(e.code)}");
+    }
+  }
+
+  // --- QUERY METHODS (Network Only) ---
 
   Future<List<Admin>> getAllAdmins() async {
-    final snap = await _admins.get();
-    return snap.docs
-        .map((doc) => Admin.fromMap(doc.data() as Map<String, dynamic>, doc.id))
-        .toList();
-  }
-
-  Future<void> updateAdmin(Admin admin) async {
-    // Assuming admin.id holds the desired DOCUMENT ID (e.g., 'admin_001')
-    await _admins.doc(admin.id).update(admin.toMap());
-  }
-
-  Future<void> deleteAdmin(String id) async {
-    // Assuming 'id' is the DOCUMENT ID (e.g., 'admin_001')
-    await _admins.doc(id).delete();
+    try {
+      final snap = await _admins.get();
+      return snap.docs
+          .map((doc) =>
+              Admin.fromMap(doc.data() as Map<String, dynamic>, doc.id))
+          .toList();
+    } on FirebaseException catch (e) {
+      print(
+          "❌ AdminRepository - getAllAdmins Error: ${FirebaseErrorHandler.getMessage(e.code)}");
+      return [];
+    }
   }
 }

@@ -1,18 +1,35 @@
+// lib/services/quiz_service.dart
+
 import 'package:cloud_firestore/cloud_firestore.dart';
-import '../models/quiz_model.dart';
-import '../repositories/quiz_repository.dart';
+import 'package:scholar_path/models/quiz_model.dart';
+import 'package:scholar_path/repositories/quiz_repository.dart';
 
 class QuizService {
-  final QuizRepository _quizRepository = QuizRepository();
-  final CollectionReference _quizzesCollection = FirebaseFirestore.instance.collection('quizzes');
+  final QuizRepository _quizRepository;
+  final CollectionReference _quizzesCollection =
+  FirebaseFirestore.instance.collection('quizzes');
+
+  // Constructor for Dependency Injection
+  QuizService(this._quizRepository);
 
   Future<void> addQuiz(QuizModel quiz) async {
     await _quizRepository.addQuiz(quiz);
   }
 
-  Future<QuizModel?> getQuiz(String id) async {
-    return await _quizRepository.getQuizById(id);
+  /// Get quiz by ID (uses fast, synchronous cache)
+  QuizModel? getQuiz(String id) {
+    return _quizRepository.getQuizById(id);
   }
+
+  // --- NEW HELPER METHOD ---
+  /// Wraps the synchronous getQuiz method in a Future for use with Future.wait.
+  Future<QuizModel?> getQuizByIdFuture(String id) async {
+    // Simply calls the synchronous method.
+    return getQuiz(id);
+    // Note: The background cache update is handled by the repository's getQuizById.
+  }
+  // -------------------------
+
 
   Future<List<QuizModel>> getAllQuizzes() async {
     return await _quizRepository.getAllQuizzes();
@@ -26,7 +43,6 @@ class QuizService {
     await _quizRepository.deleteQuiz(id);
   }
 
-  // 🔹 Extra (matches repo/plan)
   Future<List<QuizModel>> getQuizzesByClass(String classId) async {
     return await _quizRepository.getQuizzesByClass(classId);
   }
@@ -49,30 +65,53 @@ class QuizService {
     );
   }
 
-  // Stream methods for real-time updates
-
-  /// Stream a single quiz by ID
-  Stream<DocumentSnapshot> getQuizStream(String id) {
-    return _quizzesCollection.doc(id).snapshots();
+  // --- REFACTORED STREAM METHODS ---
+  Stream<QuizModel?> getQuizStream(String id) { /* ... as before ... */
+    return _quizzesCollection.doc(id).snapshots().map((doc) {
+      if (!doc.exists) return null;
+      return QuizModel.fromMap(doc.data() as Map<String, dynamic>, doc.id);
+    });
   }
-
-  /// Stream all quizzes
-  Stream<QuerySnapshot> getAllQuizzesStream() {
-    return _quizzesCollection.where('archived', isEqualTo: false).snapshots();
+  Stream<List<QuizModel>> getAllQuizzesStream() { /* ... as before ... */
+    return _quizzesCollection
+        .where('archived', isEqualTo: false)
+        .snapshots()
+        .map((snapshot) => snapshot.docs
+        .map((doc) =>
+        QuizModel.fromMap(doc.data() as Map<String, dynamic>, doc.id))
+        .toList());
   }
-
-  /// Stream quizzes by class
-  Stream<QuerySnapshot> getQuizzesByClassStream(String classId) {
-    return _quizzesCollection.where('classId', isEqualTo: classId).snapshots();
+  Stream<List<QuizModel>> getQuizzesByClassStream(String classId) { /* ... as before ... */
+    return _quizzesCollection
+        .where('classId', isEqualTo: classId)
+        .snapshots()
+        .map((snapshot) => snapshot.docs
+        .map((doc) =>
+        QuizModel.fromMap(doc.data() as Map<String, dynamic>, doc.id))
+        .toList());
   }
-
-  /// Stream quizzes by student
-  Stream<QuerySnapshot> getQuizzesByStudentStream(String studentId) {
-    return _quizzesCollection.where('studentIds', arrayContains: studentId).snapshots();
+  Stream<List<QuizModel>> getQuizzesByStudentStream(String studentId) { /* ... as before ... */
+    // Note: This logic might need adjustment based on how student quizzes are structured
+    // Assuming 'studentIds' is a field for direct assignment, or needs class lookup like repo
+    return _quizzesCollection
+    // This query might be incorrect depending on your data structure
+    // If quizzes are only linked via class, use the getQuizzesByStudent logic
+        .where('ownerStudentId', isEqualTo: studentId) // Assuming personal quizzes
+        .where('archived', isEqualTo: false)
+        .snapshots()
+        .map((snapshot) => snapshot.docs
+        .map((doc) =>
+        QuizModel.fromMap(doc.data() as Map<String, dynamic>, doc.id))
+        .toList());
   }
-
-  /// Stream quizzes by teacher
-  Stream<QuerySnapshot> getQuizzesByTeacherStream(String teacherId) {
-    return _quizzesCollection.where('createdByUserId', isEqualTo: teacherId).snapshots();
+  Stream<List<QuizModel>> getQuizzesByTeacherStream(String teacherId) { /* ... as before ... */
+    return _quizzesCollection
+        .where('createdByUserId', isEqualTo: teacherId)
+        .where('archived', isEqualTo: false) // Added missing filter
+        .snapshots()
+        .map((snapshot) => snapshot.docs
+        .map((doc) =>
+        QuizModel.fromMap(doc.data() as Map<String, dynamic>, doc.id))
+        .toList());
   }
 }

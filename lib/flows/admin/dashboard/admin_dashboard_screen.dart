@@ -1,15 +1,21 @@
+// lib/flows/admin/dashboard/admin_dashboard_screen.dart
+
 import 'package:auto_route/auto_route.dart';
 import 'package:flutter/material.dart';
 import 'package:fl_chart/fl_chart.dart';
-import 'package:scholar_path/core/app_colors.dart';
-import 'package:scholar_path/core/app_constants.dart';
-import 'package:scholar_path/core/app_fonts.dart';
+import 'package:provider/provider.dart';
+import 'package:scholar_path/core/app_theme.dart';
 import 'package:scholar_path/core/routes/app_router.dart';
+import 'package:scholar_path/core/responsive.dart';
+import 'package:scholar_path/flows/admin/widgets/admin_action_card.dart';
+import 'package:scholar_path/flows/student/widgets/loading_indicator.dart';
 import 'package:scholar_path/services/auth_service.dart';
 import 'package:scholar_path/services/student_service.dart';
 import 'package:scholar_path/services/teacher_service.dart';
 import 'package:scholar_path/services/class_service.dart';
 import 'package:scholar_path/services/semester_service.dart';
+import 'package:scholar_path/widgets/common/app_action_card.dart';
+import 'package:scholar_path/widgets/common_drawer.dart';
 
 @RoutePage()
 class AdminDashboardScreen extends StatefulWidget {
@@ -20,201 +26,237 @@ class AdminDashboardScreen extends StatefulWidget {
 }
 
 class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
-  final AuthService _authService = AuthService();
-  final StudentService _studentService = StudentService();
-  final TeacherService _teacherService = TeacherService();
-  final ClassService _classService = ClassService();
-  final SemesterService _semesterService = SemesterService();
-
   int _studentCount = 0;
   int _teacherCount = 0;
   int _classCount = 0;
   int _semesterCount = 0;
-
   bool _loading = true;
 
   @override
   void initState() {
     super.initState();
-    _loadDashboardData();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _loadDashboardData();
+    });
   }
 
   Future<void> _loadDashboardData() async {
-    try {
-      final students = await _studentService.getAllStudents();
-      final teachers = await _teacherService.getAllTeachers();
-      final classes = await _classService.getAllClasses();
-      final semesters = await _semesterService.getAllSemesters();
+    if (!mounted) return;
+    setState(() => _loading = true);
 
-      setState(() {
-        _studentCount = students.length;
-        _teacherCount = teachers.length;
-        _classCount = classes.length;
-        _semesterCount = semesters.length;
-        _loading = false;
-      });
+    try {
+      final results = await Future.wait([
+        context.read<StudentService>().getAllStudents(),
+        context.read<TeacherService>().getAllTeachers(),
+        context.read<ClassService>().getAllClasses(),
+        context.read<SemesterService>().getAllSemesters(),
+      ]);
+
+      if (mounted) {
+        setState(() {
+          _studentCount = results[0].length;
+          _teacherCount = results[1].length;
+          _classCount = results[2].length;
+          _semesterCount = results[3].length;
+          _loading = false;
+        });
+      }
     } catch (e) {
       debugPrint("❌ Dashboard load error: $e");
-      setState(() => _loading = false);
-    }
-  }
-
-  Future<void> _logout() async {
-    await _authService.signOut();
-    if (mounted) {
-      context.router.replaceAll([const AdminLoginRoute()]);
+      if (mounted) setState(() => _loading = false);
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text("Admin Dashboard",
-            style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
-        backgroundColor: AppColors.primary,
-        elevation: 4,
-      ),
-      drawer: _buildDrawer(context),
-      body: _loading
-          ? const Center(child: CircularProgressIndicator(color: AppColors.primary))
-          : RefreshIndicator(
-        onRefresh: _loadDashboardData,
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(AppConstants.screenPadding),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              _buildStatsCards(),
-              const SizedBox(height: 30),
-              Text("Student Distribution", style: AppFonts.titleLarge),
-              const SizedBox(height: 15),
-              _buildPieChart(),
-            ],
+    final theme = Theme.of(context);
+    final authService = context.watch<AuthService>();
+    // Fallback to "Admin" if name is missing
+    final adminName = authService.appUser?.name ?? "Administrator";
+
+    return PopScope(
+      canPop: false,
+      child: Scaffold(
+        appBar: AppBar(
+          title: const Text("Admin Dashboard"),
+          centerTitle: true,
+          elevation: 0, // Flat app bar for modern look
+        ),
+        drawer: const CommonDrawer(),
+        body: _loading
+            ? const LoadingIndicator()
+            : RefreshIndicator(
+          onRefresh: _loadDashboardData,
+          child: SingleChildScrollView(
+            physics: const AlwaysScrollableScrollPhysics(),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                // --- Welcome Banner ---
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.all(AppConstants.largeSpacing),
+                  decoration: BoxDecoration(
+                    color: theme.colorScheme.primary,
+                    borderRadius: const BorderRadius.only(
+                      bottomLeft: Radius.circular(30),
+                      bottomRight: Radius.circular(30),
+                    ),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        "Welcome back,",
+                        style: theme.textTheme.bodyLarge?.copyWith(
+                          color: theme.colorScheme.onPrimary.withOpacity(0.8),
+                        ),
+                      ),
+                      Text(
+                        adminName,
+                        style: theme.textTheme.headlineMedium?.copyWith(
+                          fontWeight: FontWeight.bold,
+                          color: theme.colorScheme.onPrimary,
+                        ),
+                      ),
+                      const SizedBox(height: AppConstants.mediumSpacing),
+                      _buildSummaryRow(theme),
+                    ],
+                  ),
+                ),
+
+                Padding(
+                  padding: const EdgeInsets.all(AppConstants.screenPadding),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const SizedBox(height: AppConstants.mediumSpacing),
+                      Text(
+                        "Management",
+                        style: theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold),
+                      ),
+                      const SizedBox(height: AppConstants.mediumSpacing),
+
+                      // --- Quick Actions Grid ---
+                      LayoutBuilder(
+                        builder: (context, constraints) {
+                          final columns = Responsive.columnsForWidth(constraints.maxWidth, min: 2, max: 4);
+                          return GridView.count(
+                            shrinkWrap: true,
+                            physics: const NeverScrollableScrollPhysics(),
+                            crossAxisCount: columns,
+                            crossAxisSpacing: AppConstants.mediumSpacing,
+                            mainAxisSpacing: AppConstants.mediumSpacing,
+                            // --- UI FIX: 1.3 Aspect Ratio is standard "Card" shape ---
+                            childAspectRatio: 1.3,
+                            children: [
+                              AdminActionCard(
+                                title: "Students",
+                                icon: Icons.people_outline,
+                                onTap: () => context.router.push(const StudentListRoute()),
+                                subtitle: "$_studentCount Total",
+                              ),
+                              AdminActionCard(
+                                title: "Teachers",
+                                icon: Icons.school_outlined,
+                                onTap: () => context.router.push(const TeacherListRoute()),
+                                subtitle: "$_teacherCount Total",
+                              ),
+                              AdminActionCard(
+                                title: "Classes",
+                                icon: Icons.class_outlined,
+                                onTap: () => context.router.push(const ClassListRoute()),
+                                subtitle: "$_classCount Active",
+                              ),
+                              AdminActionCard(
+                                title: "Semesters",
+                                icon: Icons.calendar_month_outlined,
+                                onTap: () => context.router.push(const SemesterListRoute()),
+                                subtitle: "$_semesterCount Total",
+                              ),
+                            ],
+                          );
+                        },
+                      ),
+
+                      const SizedBox(height: AppConstants.largeSpacing),
+
+                      // --- Distribution Chart ---
+                      Text("Statistics", style: theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold)),
+                      const SizedBox(height: AppConstants.mediumSpacing),
+                      _buildPieChart(context),
+                      const SizedBox(height: AppConstants.largeSpacing),
+                    ],
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
       ),
     );
   }
 
-  Widget _buildDrawer(BuildContext context) {
-    return Drawer(
-      child: Column(
-        children: [
-          const DrawerHeader(
-            decoration: BoxDecoration(color: AppColors.primary),
-            child: Row(
-              children: [
-                Icon(Icons.admin_panel_settings_rounded,
-                    size: 50, color: Colors.white),
-                SizedBox(width: 12),
-                Text("Admin Panel",
-                    style: AppFonts.bodySmall,)
-              ],
-            ),
-          ),
-          ListTile(
-            leading: const Icon(Icons.people, color: AppColors.primary),
-            title: const Text("Students"),
-            onTap: () => context.router.push(const StudentListRoute()),
-          ),
-          ListTile(
-            leading: const Icon(Icons.person, color: AppColors.primary),
-            title: const Text("Teachers"),
-            onTap: () => context.router.push(const TeacherListRoute()),
-          ),
-          ListTile(
-            leading: const Icon(Icons.class_, color: AppColors.primary),
-            title: const Text("Classes"),
-            onTap: () => context.router.push(const ClassListRoute()),
-          ),
-          ListTile(
-            leading: const Icon(Icons.school, color: AppColors.primary),
-            title: const Text("Semesters"),
-            onTap: () => context.router.push(const SemesterListRoute()),
-          ),
-          const Spacer(),
-          const Divider(),
-          ListTile(
-            leading: const Icon(Icons.settings, color: AppColors.primary),
-            title: const Text("Settings"),
-            onTap: () => context.router.push(const AdminSettingsRoute()),
-          ),
-          ListTile(
-            leading: const Icon(Icons.logout, color: Colors.red),
-            title: const Text("Logout",
-                style: TextStyle(color: Colors.red, fontWeight: FontWeight.bold)),
-            onTap: _logout,
-          ),
-          const SizedBox(height: 10),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildStatsCards() {
-    return GridView.count(
-      crossAxisCount: 2,
-      shrinkWrap: true,
-      crossAxisSpacing: 15,
-      mainAxisSpacing: 15,
-      physics: const NeverScrollableScrollPhysics(),
+  Widget _buildSummaryRow(ThemeData theme) {
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.spaceAround,
       children: [
-        _buildStatCard("Students", _studentCount, Icons.people, Colors.blue),
-        _buildStatCard("Teachers", _teacherCount, Icons.person, Colors.green),
-        _buildStatCard("Classes", _classCount, Icons.class_, Colors.orange),
-        _buildStatCard("Semesters", _semesterCount, Icons.school, Colors.purple),
+        _buildHeaderStat("Students", "$_studentCount", theme),
+        _buildHeaderStat("Teachers", "$_teacherCount", theme),
+        _buildHeaderStat("Classes", "$_classCount", theme),
       ],
     );
   }
 
-  Widget _buildStatCard(String title, int count, IconData icon, Color color) {
-    return Card(
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-      elevation: 4,
-      child: Padding(
-        padding: const EdgeInsets.all(18),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(icon, size: 40, color: color),
-            const SizedBox(height: 10),
-            Text(count.toString(),
-                style: AppFonts.displayMedium.copyWith(color: color)),
-            const SizedBox(height: 5),
-            Text(title, style: AppFonts.bodyMedium),
-          ],
-        ),
-      ),
+  Widget _buildHeaderStat(String label, String value, ThemeData theme) {
+    return Column(
+      children: [
+        Text(value, style: theme.textTheme.headlineSmall?.copyWith(color: theme.colorScheme.onPrimary, fontWeight: FontWeight.bold)),
+        Text(label, style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onPrimary.withOpacity(0.8))),
+      ],
     );
   }
 
-  Widget _buildPieChart() {
+  Widget _buildPieChart(BuildContext context) {
     if (_studentCount == 0 && _teacherCount == 0) {
-      return const Center(child: Text("Not enough data for chart"));
+      return Card(
+        elevation: 0,
+        color: Theme.of(context).colorScheme.surfaceVariant.withOpacity(0.3),
+        child: const Padding(
+          padding: EdgeInsets.all(20),
+          child: Center(child: Text("Not enough data for chart")),
+        ),
+      );
     }
 
-    return SizedBox(
-      height: 250,
-      child: PieChart(
-        PieChartData(
-          borderData: FlBorderData(show: false),
-          sections: [
-            PieChartSectionData(
-              value: _studentCount.toDouble(),
-              color: Colors.blue,
-              title: "Students\n$_studentCount",
-              radius: 80,
-              titleStyle: AppFonts.bodySmall.copyWith(color: Colors.white),
+    return AspectRatio(
+      aspectRatio: 1.7,
+      child: Card(
+        elevation: 2,
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: PieChart(
+            PieChartData(
+              sectionsSpace: 2,
+              centerSpaceRadius: 40,
+              sections: [
+                PieChartSectionData(
+                  value: _studentCount.toDouble(),
+                  color: Colors.blueAccent,
+                  title: "$_studentCount",
+                  radius: 50,
+                  titleStyle: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 16),
+                ),
+                PieChartSectionData(
+                  value: _teacherCount.toDouble(),
+                  color: Colors.green,
+                  title: "$_teacherCount",
+                  radius: 50,
+                  titleStyle: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 16),
+                ),
+              ],
             ),
-            PieChartSectionData(
-              value: _teacherCount.toDouble(),
-              color: Colors.green,
-              title: "Teachers\n$_teacherCount",
-              radius: 80,
-              titleStyle: AppFonts.bodySmall.copyWith(color: Colors.white),
-            ),
-          ],
+          ),
         ),
       ),
     );

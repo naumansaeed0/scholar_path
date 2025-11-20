@@ -1,21 +1,24 @@
+// lib/flows/admin/student/edit_student_screen.dart
+
 import 'package:auto_route/auto_route.dart';
 import 'package:flutter/material.dart';
-import 'package:scholar_path/core/app_colors.dart';
-import 'package:scholar_path/core/app_constants.dart';
-import 'package:scholar_path/core/app_fonts.dart';
-import 'package:scholar_path/core/routes/app_router.dart';
+import 'package:provider/provider.dart';
+import 'package:scholar_path/core/app_theme.dart';
 import 'package:scholar_path/core/validators.dart';
-import 'package:scholar_path/models/student_model.dart';
-import 'package:scholar_path/models/semester_model.dart';
+import 'package:scholar_path/flows/student/widgets/loading_indicator.dart';
 import 'package:scholar_path/models/class_model.dart';
-import 'package:scholar_path/services/student_service.dart';
-import 'package:scholar_path/services/semester_service.dart';
+import 'package:scholar_path/models/semester_model.dart';
+import 'package:scholar_path/models/student_model.dart';
 import 'package:scholar_path/services/class_service.dart';
+import 'package:scholar_path/services/semester_service.dart';
+import 'package:scholar_path/services/student_service.dart';
+import 'package:scholar_path/widgets/common/custom_button.dart';
+import 'package:scholar_path/widgets/common/custom_text_field.dart';
 
 @RoutePage()
 class EditStudentScreen extends StatefulWidget {
   final String studentId;
-  
+
   const EditStudentScreen({
     super.key,
     @PathParam('studentId') required this.studentId,
@@ -29,283 +32,22 @@ class _EditStudentScreenState extends State<EditStudentScreen> {
   final _formKey = GlobalKey<FormState>();
   final _nameController = TextEditingController();
   final _emailController = TextEditingController();
-  
-  final StudentService _studentService = StudentService();
-  final SemesterService _semesterService = SemesterService();
-  final ClassService _classService = ClassService();
 
   Student? _student;
+  // (We keep these lists if you want to add class/semester editing later)
   List<Semester> _semesters = [];
   List<ClassModel> _classes = [];
-  String? _selectedSemesterId;
-  List<String> _selectedClassIds = [];
+
   bool _loading = true;
-  bool _saving = false;
+  bool _isSaving = false;
+  String? _error;
 
   @override
   void initState() {
     super.initState();
-    _loadData();
-  }
-
-  Future<void> _loadData() async {
-    try {
-      final student = await _studentService.getStudentById(widget.studentId);
-      final semesters = await _semesterService.getAllSemesters();
-      final classes = await _classService.getAllClasses();
-
-      if (student != null) {
-        setState(() {
-          _student = student;
-          _nameController.text = student.name;
-          _emailController.text = student.email;
-          _selectedSemesterId = student.semesterId;
-          _selectedClassIds = List.from(student.classIds);
-          _semesters = semesters;
-          _classes = classes;
-          _loading = false;
-        });
-      }
-    } catch (e) {
-      debugPrint("Error loading data: $e");
-      setState(() => _loading = false);
-    }
-  }
-
-  Future<void> _saveStudent() async {
-    if (!_formKey.currentState!.validate()) return;
-    if (_selectedSemesterId == null) {
-      _showError("Please select a semester");
-      return;
-    }
-
-    setState(() => _saving = true);
-
-    try {
-      final updatedStudent = _student!.copyWith(
-        name: _nameController.text.trim(),
-        email: _emailController.text.trim(),
-        semesterId: _selectedSemesterId!,
-        classIds: _selectedClassIds,
-      );
-
-      await _studentService.updateStudent(updatedStudent);
-      
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text("Student updated successfully"),
-            backgroundColor: Colors.green,
-          ),
-        );
-        context.router.pop();
-        context.router.pop();
-        context.router.pop();
-        context.router.push(const StudentListRoute());
-      }
-    } catch (e) {
-      _showError("Failed to update student: ${e.toString()}");
-    } finally {
-      if (mounted) setState(() => _saving = false);
-    }
-  }
-
-  void _showError(String message) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(message),
-        backgroundColor: Colors.red,
-      ),
-    );
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text("Edit Student"),
-        backgroundColor: AppColors.primary,
-        foregroundColor: Colors.white,
-        actions: [
-          TextButton(
-            onPressed: _saving ? null : _saveStudent,
-            child: _saving
-                ? const SizedBox(
-                    width: 20,
-                    height: 20,
-                    child: CircularProgressIndicator(
-                      strokeWidth: 2,
-                      valueColor: AlwaysStoppedAnimation<Color>(Colors.white),
-                    ),
-                  )
-                : const Text(
-                    "Save",
-                    style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
-                  ),
-          ),
-        ],
-      ),
-      body: _loading
-          ? const Center(child: CircularProgressIndicator())
-          : _student == null
-              ? const Center(child: Text("Student not found"))
-              : SingleChildScrollView(
-                  padding: const EdgeInsets.all(AppConstants.screenPadding),
-                  child: Form(
-                    key: _formKey,
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        _buildProfileSection(),
-                        const SizedBox(height: AppConstants.mediumSpacing),
-                        _buildSemesterSection(),
-                        const SizedBox(height: AppConstants.mediumSpacing),
-                        _buildClassesSection(),
-                      ],
-                    ),
-                  ),
-                ),
-    );
-  }
-
-  Widget _buildProfileSection() {
-    return Card(
-      elevation: AppConstants.cardElevation,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(AppConstants.radiusLarge),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.all(AppConstants.screenPadding),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              "Profile Information",
-              style: AppFonts.titleLarge.copyWith(
-                color: AppColors.textPrimary,
-                fontWeight: FontWeight.bold,
-              ),
-            ),
-            const SizedBox(height: AppConstants.mediumSpacing),
-            TextFormField(
-              controller: _nameController,
-              decoration: const InputDecoration(
-                labelText: "Full Name",
-                prefixIcon: Icon(Icons.person, color: AppColors.primary),
-                border: OutlineInputBorder(),
-              ),
-              validator: Validators.validateName,
-            ),
-            const SizedBox(height: AppConstants.itemSpacing),
-            TextFormField(
-              controller: _emailController,
-              decoration: const InputDecoration(
-                labelText: "Email Address",
-                prefixIcon: Icon(Icons.email, color: AppColors.primary),
-                border: OutlineInputBorder(),
-              ),
-              keyboardType: TextInputType.emailAddress,
-              validator: Validators.validateEmail,
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildSemesterSection() {
-    return Card(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          // ... (Text and SizedBox)
-          DropdownButtonFormField<String>(
-            value: _selectedSemesterId?.isEmpty ?? true ? null : _selectedSemesterId,
-            decoration: const InputDecoration(
-              labelText: "Select Semester",
-              prefixIcon: Icon(Icons.school, color: AppColors.primary),
-              border: OutlineInputBorder(),
-            ),
-            items: [
-              // Null option for unassigned
-              const DropdownMenuItem<String>(
-                value: null,
-                child: Text("None (Unassigned)"),
-              ),
-              // Map semester items
-              ..._semesters.map((semester) {
-                return DropdownMenuItem<String>(
-                  value: semester.id,
-                  child: Text(semester.name),
-                );
-              }),
-            ],
-            onChanged: (value) {
-              setState(() => _selectedSemesterId = value);
-            },
-            validator: (value) => value == null ? "Please select a semester" : null,
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildClassesSection() {
-    return Card(
-      elevation: AppConstants.cardElevation,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(AppConstants.radiusLarge),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.all(AppConstants.screenPadding),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              "Class Enrollment",
-              style: AppFonts.titleLarge.copyWith(
-                color: AppColors.textPrimary,
-                fontWeight: FontWeight.bold,
-              ),
-            ),
-            const SizedBox(height: AppConstants.mediumSpacing),
-            Text(
-              "Select classes to enroll this student:",
-              style: AppFonts.bodyMedium.copyWith(
-                color: AppColors.textSecondary,
-              ),
-            ),
-            const SizedBox(height: AppConstants.itemSpacing),
-            ...(_classes.map((classModel) => CheckboxListTile(
-                  title: Text(classModel.name),
-                  subtitle: Text("${classModel.studentIds.length} students enrolled"),
-                  value: _selectedClassIds.contains(classModel.id),
-                  onChanged: (bool? value) {
-                    setState(() {
-                      if (value == true) {
-                        _selectedClassIds.add(classModel.id);
-                      } else {
-                        _selectedClassIds.remove(classModel.id);
-                      }
-                    });
-                  },
-                  activeColor: AppColors.primary,
-                ))),
-            if (_classes.isEmpty)
-              Padding(
-                padding: const EdgeInsets.all(AppConstants.itemSpacing),
-                child: Text(
-                  "No classes available",
-                  style: AppFonts.bodyMedium.copyWith(
-                    color: AppColors.textSecondary,
-                    fontStyle: FontStyle.italic,
-                  ),
-                ),
-              ),
-          ],
-        ),
-      ),
-    );
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _loadData();
+    });
   }
 
   @override
@@ -313,5 +55,162 @@ class _EditStudentScreenState extends State<EditStudentScreen> {
     _nameController.dispose();
     _emailController.dispose();
     super.dispose();
+  }
+
+  Future<void> _loadData() async {
+    if (!mounted) return;
+    setState(() { _loading = true; _error = null; });
+
+    try {
+      final studentService = context.read<StudentService>();
+      // Fetch other services if you plan to edit semester/classes
+      // final semesterService = context.read<SemesterService>();
+
+      final student = studentService.getStudentById(widget.studentId);
+
+      if (mounted) {
+        setState(() {
+          _student = student;
+          if (student != null) {
+            _nameController.text = student.name;
+            _emailController.text = student.email;
+          } else {
+            _error = "Student not found";
+          }
+          _loading = false;
+        });
+      }
+    } catch (e) {
+      if (mounted) setState(() { _loading = false; _error = e.toString(); });
+    }
+  }
+
+  Future<void> _saveStudent() async {
+    if (!_formKey.currentState!.validate()) return;
+    setState(() => _isSaving = true);
+
+    try {
+      final studentService = context.read<StudentService>();
+
+      final updatedStudent = _student!.copyWith(
+        name: _nameController.text.trim(),
+        email: _emailController.text.trim(),
+        // Add semester/class update logic here if UI supports it
+      );
+
+      await studentService.updateStudent(updatedStudent);
+
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text("Student updated successfully"), backgroundColor: AppColors.success)
+        );
+        context.router.pop();
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text("Failed to update: $e"), backgroundColor: Theme.of(context).colorScheme.error)
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _isSaving = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final textTheme = theme.textTheme;
+    final colorScheme = theme.colorScheme;
+
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text("Edit Student"),
+      ),
+      body: _loading
+          ? const LoadingIndicator()
+          : _error != null
+          ? Center(child: Text(_error!, style: TextStyle(color: colorScheme.error)))
+          : SingleChildScrollView(
+        padding: const EdgeInsets.all(AppConstants.screenPadding),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            // --- Header Text ---
+            Text(
+              "Update Information",
+              style: textTheme.headlineSmall?.copyWith(
+                  fontWeight: FontWeight.bold,
+                  color: colorScheme.primary
+              ),
+            ),
+            const SizedBox(height: AppConstants.smallSpacing),
+            Text(
+              "Modify the student's personal details below.",
+              style: textTheme.bodyMedium?.copyWith(color: colorScheme.onSurfaceVariant),
+            ),
+            const SizedBox(height: AppConstants.largeSpacing),
+
+            // --- Form Card ---
+            Card(
+              elevation: theme.cardTheme.elevation,
+              shape: theme.cardTheme.shape,
+              child: Padding(
+                padding: const EdgeInsets.all(AppConstants.mediumSpacing),
+                child: Form(
+                  key: _formKey,
+                  child: Column(
+                    children: [
+                      CustomTextField(
+                        controller: _nameController,
+                        label: "Full Name",
+                        icon: Icons.person_outline,
+                        validator: Validators.validateName,
+                        textInputAction: TextInputAction.next,
+                      ),
+                      const SizedBox(height: AppConstants.mediumSpacing),
+                      CustomTextField(
+                        controller: _emailController,
+                        label: "Email Address",
+                        icon: Icons.email_outlined,
+                        keyboardType: TextInputType.emailAddress,
+                        validator: Validators.validateEmail,
+                        textInputAction: TextInputAction.done,
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(height: AppConstants.largeSpacing),
+
+            // --- Action Buttons ---
+            Row(
+              children: [
+                Expanded(
+                  child: OutlinedButton(
+                    onPressed: () => context.router.pop(),
+                    style: OutlinedButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(vertical: 16),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppConstants.radius)),
+                    ),
+                    child: const Text("Cancel"),
+                  ),
+                ),
+                const SizedBox(width: AppConstants.mediumSpacing),
+                Expanded(
+                  child: CustomButton(
+                    text: "Save Changes",
+                    isLoading: _isSaving,
+                    onPressed: _saveStudent,
+                    leadingIcon: Icons.save_outlined,
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
   }
 }
