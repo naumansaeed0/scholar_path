@@ -4,41 +4,22 @@ import 'package:scholar_path/models/quiz_result.dart';
 import 'package:scholar_path/repositories/quiz_result_repository.dart';
 
 class QuizResultService {
-  final QuizResultRepository _quizResultRepository;
+  final QuizResultRepository _repository;
 
-  // Constructor for Dependency Injection
-  QuizResultService(this._quizResultRepository);
+  QuizResultService(this._repository);
 
-  // ----------------- CRUD -----------------
-
-  Future<void> addResult(QuizResult result) async {
-    await _quizResultRepository.addResult(result);
+  /// Saves a new quiz result to the database
+  Future<void> addQuizResult(QuizResult result) async {
+    await _repository.addResult(result);
   }
 
-  /// Get quiz result by ID (now uses fast, synchronous cache)
-  QuizResult? getResult(String id) {
-    return _quizResultRepository.getResultById(id);
-  }
-
-  Future<List<QuizResult>> getAllResults() async {
-    return await _quizResultRepository.getAllResults();
-  }
-
-  Future<void> updateResult(QuizResult result) async {
-    await _quizResultRepository.updateResult(result);
-  }
-
-  Future<void> deleteResult(String id) async {
-    await _quizResultRepository.deleteResult(id);
-  }
-
-  // ----------------- EXTRA METHODS -----------------
-
+  /// Get all results for a specific student
   Future<List<QuizResult>> getResultsByStudent(String studentId) async {
-    return await _quizResultRepository.getResultsByStudent(studentId);
+    return await _repository.getResultsByStudent(studentId);
   }
 
+  /// Get all results for a specific quiz (for Teacher stats)
   Future<List<QuizResult>> getResultsByQuiz(String quizId) async {
-    return await _quizResultRepository.getResultsByQuiz(quizId);
+    return await _repository.getResultsByQuiz(quizId);
   }
 }

@@ -6,8 +6,7 @@ import 'package:fl_chart/fl_chart.dart';
 import 'package:provider/provider.dart';
 import 'package:scholar_path/core/app_theme.dart';
 import 'package:scholar_path/core/routes/app_router.dart';
-import 'package:scholar_path/core/responsive.dart';
-import 'package:scholar_path/flows/admin/widgets/admin_action_card.dart';
+import 'package:scholar_path/core/responsive.dart'; // Import the helper
 import 'package:scholar_path/flows/student/widgets/loading_indicator.dart';
 import 'package:scholar_path/services/auth_service.dart';
 import 'package:scholar_path/services/student_service.dart';
@@ -35,9 +34,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      _loadDashboardData();
-    });
+    WidgetsBinding.instance.addPostFrameCallback((_) => _loadDashboardData());
   }
 
   Future<void> _loadDashboardData() async {
@@ -71,8 +68,13 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final authService = context.watch<AuthService>();
-    // Fallback to "Admin" if name is missing
     final adminName = authService.appUser?.name ?? "Administrator";
+    final size = MediaQuery.of(context).size;
+
+    // --- RESPONSIVE LOGIC ---
+    // This allows 3 or 4 columns on large screens, significantly reducing card size.
+    final int crossAxisCount = Responsive.columnsForWidth(size.width, min: 2, max: 4);
+    final double childAspectRatio = 1.1; // Safer, denser card shape (1:1.1)
 
     return PopScope(
       canPop: false,
@@ -80,7 +82,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
         appBar: AppBar(
           title: const Text("Admin Dashboard"),
           centerTitle: true,
-          elevation: 0, // Flat app bar for modern look
+          elevation: 0,
         ),
         drawer: const CommonDrawer(),
         body: _loading
@@ -137,55 +139,48 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                       ),
                       const SizedBox(height: AppConstants.mediumSpacing),
 
-                      // --- Quick Actions Grid ---
-                      LayoutBuilder(
-                        builder: (context, constraints) {
-                          final columns = Responsive.columnsForWidth(constraints.maxWidth, min: 2, max: 4);
-                          return GridView.count(
-                            shrinkWrap: true,
-                            physics: const NeverScrollableScrollPhysics(),
-                            crossAxisCount: columns,
-                            crossAxisSpacing: AppConstants.mediumSpacing,
-                            mainAxisSpacing: AppConstants.mediumSpacing,
-                            // --- UI FIX: 1.3 Aspect Ratio is standard "Card" shape ---
-                            childAspectRatio: 1.3,
-                            children: [
-                              AdminActionCard(
-                                title: "Students",
-                                icon: Icons.people_outline,
-                                onTap: () => context.router.push(const StudentListRoute()),
-                                subtitle: "$_studentCount Total",
-                              ),
-                              AdminActionCard(
-                                title: "Teachers",
-                                icon: Icons.school_outlined,
-                                onTap: () => context.router.push(const TeacherListRoute()),
-                                subtitle: "$_teacherCount Total",
-                              ),
-                              AdminActionCard(
-                                title: "Classes",
-                                icon: Icons.class_outlined,
-                                onTap: () => context.router.push(const ClassListRoute()),
-                                subtitle: "$_classCount Active",
-                              ),
-                              AdminActionCard(
-                                title: "Semesters",
-                                icon: Icons.calendar_month_outlined,
-                                onTap: () => context.router.push(const SemesterListRoute()),
-                                subtitle: "$_semesterCount Total",
-                              ),
-                            ],
-                          );
-                        },
+                      // --- Quick Actions Grid (Fixed Aspect Ratio, Adaptive Columns) ---
+                      GridView.count(
+                        shrinkWrap: true,
+                        physics: const NeverScrollableScrollPhysics(),
+                        crossAxisCount: crossAxisCount,
+                        crossAxisSpacing: AppConstants.mediumSpacing,
+                        mainAxisSpacing: AppConstants.mediumSpacing,
+                        childAspectRatio: childAspectRatio,
+                        children: [
+                          AppActionCard(
+                            title: "Students",
+                            icon: Icons.people_outline,
+                            onTap: () => context.router.push(const StudentListRoute()),
+                            subtitle: "$_studentCount Total",
+                          ),
+                          AppActionCard(
+                            title: "Teachers",
+                            icon: Icons.school_outlined,
+                            onTap: () => context.router.push(const TeacherListRoute()),
+                            subtitle: "$_teacherCount Total",
+                          ),
+                          AppActionCard(
+                            title: "Classes",
+                            icon: Icons.class_outlined,
+                            onTap: () => context.router.push(const ClassListRoute()),
+                            subtitle: "$_classCount Active",
+                          ),
+                          AppActionCard(
+                            title: "Semesters",
+                            icon: Icons.calendar_month_outlined,
+                            onTap: () => context.router.push(const SemesterListRoute()),
+                            subtitle: "$_semesterCount Total",
+                          ),
+                        ],
                       ),
 
                       const SizedBox(height: AppConstants.largeSpacing),
 
                       // --- Distribution Chart ---
-                      Text("Statistics", style: theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold)),
+                      Text("User Statistics", style: theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold)),
                       const SizedBox(height: AppConstants.mediumSpacing),
                       _buildPieChart(context),
-                      const SizedBox(height: AppConstants.largeSpacing),
                     ],
                   ),
                 ),
@@ -201,9 +196,9 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceAround,
       children: [
-        _buildHeaderStat("Students", "$_studentCount", theme),
-        _buildHeaderStat("Teachers", "$_teacherCount", theme),
-        _buildHeaderStat("Classes", "$_classCount", theme),
+        Expanded(child: _buildHeaderStat("Students", "$_studentCount", theme)),
+        Expanded(child: _buildHeaderStat("Teachers", "$_teacherCount", theme)),
+        Expanded(child: _buildHeaderStat("Classes", "$_classCount", theme)),
       ],
     );
   }
@@ -211,7 +206,10 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
   Widget _buildHeaderStat(String label, String value, ThemeData theme) {
     return Column(
       children: [
-        Text(value, style: theme.textTheme.headlineSmall?.copyWith(color: theme.colorScheme.onPrimary, fontWeight: FontWeight.bold)),
+        FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Text(value, style: theme.textTheme.headlineSmall?.copyWith(color: theme.colorScheme.onPrimary, fontWeight: FontWeight.bold)),
+        ),
         Text(label, style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onPrimary.withOpacity(0.8))),
       ],
     );
@@ -235,30 +233,58 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
         elevation: 2,
         child: Padding(
           padding: const EdgeInsets.all(24),
-          child: PieChart(
-            PieChartData(
-              sectionsSpace: 2,
-              centerSpaceRadius: 40,
-              sections: [
-                PieChartSectionData(
-                  value: _studentCount.toDouble(),
-                  color: Colors.blueAccent,
-                  title: "$_studentCount",
-                  radius: 50,
-                  titleStyle: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 16),
+          child: Row(
+            children: [
+              Expanded(
+                flex: 2,
+                child: PieChart(
+                  PieChartData(
+                    sectionsSpace: 2,
+                    centerSpaceRadius: 30,
+                    sections: [
+                      PieChartSectionData(
+                        value: _studentCount.toDouble(),
+                        color: Colors.blueAccent,
+                        radius: 40,
+                        showTitle: false,
+                      ),
+                      PieChartSectionData(
+                        value: _teacherCount.toDouble(),
+                        color: Colors.green,
+                        radius: 40,
+                        showTitle: false,
+                      ),
+                    ],
+                  ),
                 ),
-                PieChartSectionData(
-                  value: _teacherCount.toDouble(),
-                  color: Colors.green,
-                  title: "$_teacherCount",
-                  radius: 50,
-                  titleStyle: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 16),
+              ),
+              const SizedBox(width: 16),
+              Expanded(
+                flex: 1,
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    _buildLegendItem(Colors.blueAccent, "Students: $_studentCount"),
+                    const SizedBox(height: 8),
+                    _buildLegendItem(Colors.green, "Teachers: $_teacherCount"),
+                  ],
                 ),
-              ],
-            ),
+              )
+            ],
           ),
         ),
       ),
+    );
+  }
+
+  Widget _buildLegendItem(Color color, String label) {
+    return Row(
+      children: [
+        Container(width: 12, height: 12, decoration: BoxDecoration(color: color, shape: BoxShape.circle)),
+        const SizedBox(width: 8),
+        Flexible(child: Text(label, style: const TextStyle(fontWeight: FontWeight.bold), overflow: TextOverflow.ellipsis)),
+      ],
     );
   }
 }

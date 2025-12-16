@@ -1,256 +1,236 @@
-// lib/flows/student/quizzes/quiz_result_screen.dart
-
-import 'package:scholar_path/core/app_theme.dart';
-import 'package:scholar_path/widgets/common/custom_button.dart';
+// lib/flows/student/quizzes/student_quiz_list_screen.dart
 
 import 'package:auto_route/auto_route.dart';
 import 'package:flutter/material.dart';
-import 'package:provider/provider.dart'; // Import Provider
+import 'package:provider/provider.dart';
+import 'package:scholar_path/core/app_theme.dart';
 import 'package:scholar_path/core/routes/app_router.dart';
+import 'package:scholar_path/flows/admin/widgets/empty_state_widget.dart';
 import 'package:scholar_path/flows/student/widgets/loading_indicator.dart';
+import 'package:scholar_path/flows/student/view_models/dashboard_view_model.dart';
+import 'package:scholar_path/models/material_model.dart';
 import 'package:scholar_path/models/quiz_model.dart';
-import 'package:scholar_path/services/quiz_service.dart';
+import 'package:scholar_path/models/quiz_result.dart';
+import 'package:scholar_path/services/auth_service.dart';
+import 'package:scholar_path/services/generate_quiz_service.dart';
+import 'package:scholar_path/services/material_service.dart';
+import 'package:scholar_path/widgets/common/custom_button.dart';
 
 @RoutePage()
-class QuizResultScreen extends StatefulWidget {
-  final String quizId;
-  final int score;
-  final int total;
-
-  const QuizResultScreen({
-    super.key,
-    @PathParam('quizId') required this.quizId,
-    required this.score,
-    required this.total,
-  });
+class StudentQuizListScreen extends StatefulWidget {
+  const StudentQuizListScreen({super.key});
 
   @override
-  State<QuizResultScreen> createState() => _QuizResultScreenState();
+  State<StudentQuizListScreen> createState() => _StudentQuizListScreenState();
 }
 
-class _QuizResultScreenState extends State<QuizResultScreen>
-    with SingleTickerProviderStateMixin {
+class _StudentQuizListScreenState extends State<StudentQuizListScreen> {
+  // We use the DashboardViewModel because it already fetches everything we need
+  bool _isGenerating = false;
 
-  late AnimationController _controller;
-  late Animation<double> _animation;
-  QuizModel? _quiz;
-  bool _loading = true;
+  // --- Dialog to pick material (Alternative workflow) ---
+  Future<void> _showMaterialPicker() async {
+    final user = context.read<AuthService>().firebaseUser;
+    if (user == null) return;
 
-  @override
-  void initState() {
-    super.initState();
-    _loadQuiz(); // Load quiz data
-    _setupAnimation(); // Set up animation
+    final materialService = context.read<MaterialService>();
+    final allMaterials = await materialService.getMaterialsByStudent(user.uid);
+    // Only show MY uploaded materials
+    final myMaterials = allMaterials.where((m) => m.ownerStudentId == user.uid).toList();
+
+    if (!mounted) return;
+
+    if (myMaterials.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text("Upload a material first to generate a quiz.")));
+      return;
+    }
+
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text("Generate Quiz From..."),
+        content: SizedBox(
+          width: double.maxFinite,
+          child: ListView.builder(
+            shrinkWrap: true,
+            itemCount: myMaterials.length,
+            itemBuilder: (ctx, index) {
+              final material = myMaterials[index];
+              return ListTile(
+                leading: const Icon(Icons.description, color: Colors.blue),
+                title: Text(material.title),
+                subtitle: Text(material.fileUrl?.split('.').last.toUpperCase() ?? "FILE"),
+                onTap: () {
+                  Navigator.pop(ctx);
+                  _generateQuiz(material);
+                },
+              );
+            },
+          ),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text("Cancel")),
+        ],
+      ),
+    );
   }
 
-  void _setupAnimation() {
-    _controller = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 1200), // Slightly longer animation
-    );
+  Future<void> _generateQuiz(MaterialModel material) async {
+    setState(() => _isGenerating = true);
+    try {
+      final user = context.read<AuthService>().firebaseUser!;
+      final genService = context.read<GenerateQuizService>();
+      final dashboardVM = context.read<DashboardViewModel>();
 
-    // Handle division by zero if total is 0
-    final double scorePercentage = (widget.total > 0) ? (widget.score / widget.total) : 0.0;
+      if (material.fileUrl == null) throw Exception("File URL missing");
 
-    _animation = Tween<double>(begin: 0.0, end: scorePercentage).animate(
-      CurvedAnimation(parent: _controller, curve: Curves.easeInOutCubic), // Smoother curve
-    );
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text("Generating quiz...")));
 
-    _controller.forward();
-  }
+      await genService.generateQuiz(
+          materialId: material.id,
+          uploaderId: user.uid
+      );
 
-  /// Loads quiz data from the cache-first repository (synchronous).
-  void _loadQuiz() {
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted) return;
-      final quizService = context.read<QuizService>();
-      try {
-        final quiz = quizService.getQuiz(widget.quizId);
-        setState(() {
-          _quiz = quiz;
-          _loading = false;
-        });
-      } catch (e) {
-        debugPrint("Error loading quiz: $e");
-        setState(() => _loading = false);
+      // Force Refresh the Dashboard VM to pull the new quiz
+      await dashboardVM.loadCurrentStudent(user.uid, forceRefresh: true);
+
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text("Success! Quiz generated.")));
       }
-    });
-  }
-
-  @override
-  void dispose() {
-    _controller.dispose();
-    super.dispose();
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text("Failed: $e"), backgroundColor: Colors.red));
+      }
+    } finally {
+      if (mounted) setState(() => _isGenerating = false);
+    }
   }
 
   @override
   Widget build(BuildContext context) {
+    final dashboardVM = context.watch<DashboardViewModel>();
     final theme = Theme.of(context);
-    final textTheme = theme.textTheme;
-    final colorScheme = theme.colorScheme;
 
-    if (_loading) {
-      return Scaffold(
-        appBar: AppBar(title: const Text("Loading Results...")),
-        body: const LoadingIndicator(),
-      );
+    if (dashboardVM.isLoading && dashboardVM.quizzes.isEmpty) {
+      return const LoadingIndicator();
     }
 
-    // Handle division by zero
-    final double scorePercentage = (widget.total > 0) ? (widget.score / widget.total) : 0.0;
-    final percentage = (scorePercentage * 100).toStringAsFixed(0);
+    final quizzes = dashboardVM.quizzes;
+    final results = dashboardVM.quizResults;
 
-    String message;
-    Color scoreColor;
-    IconData feedbackIcon;
-
-    if (scorePercentage >= 0.8) {
-      message = "Excellent! 🎉 Keep it up.";
-      scoreColor = AppColors.success; // Use theme-defined success color
-      feedbackIcon = Icons.star_border_rounded;
-    } else if (scorePercentage >= 0.6) {
-      message = "Good effort. Review and try again.";
-      scoreColor = AppColors.warning; // Use theme-defined warning color
-      feedbackIcon = Icons.thumb_up_alt_outlined;
-    } else {
-      message = "Don't worry! Revise and retry.";
-      scoreColor = colorScheme.error; // Use theme error color
-      feedbackIcon = Icons.lightbulb_outline_rounded;
+    // Create a map for fast lookup of results
+    final Map<String, QuizResult> attemptMap = {};
+    for (var r in results) {
+      attemptMap[r.quizId] = r; // Stores last attempt
     }
 
-    return WillPopScope( // Prevent accidental back navigation
-      onWillPop: () async {
-        // Instead of false, navigate to dashboard
-        context.router.replaceAll([DashboardRoute()]);
-        return false; // Prevent default pop
-      },
-      child: Scaffold(
-        appBar: AppBar(
-          automaticallyImplyLeading: false, // No back button
-          title: Text(_quiz?.title ?? "Quiz Result"),
-          centerTitle: true,
-          actions: [ // Add a close button to go to dashboard
-            IconButton(
-              icon: const Icon(Icons.close),
-              tooltip: 'Go to Dashboard',
-              onPressed: () => context.router.replaceAll([DashboardRoute()]),
-            )
-          ],
-        ),
-        body: Center(
-          child: SingleChildScrollView( // Allow scrolling on small screens
-            padding: const EdgeInsets.all(AppConstants.screenPadding * 1.5),
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                // Score display
-                Text(
-                  'Your Score',
-                  style: textTheme.headlineSmall?.copyWith(
-                    fontWeight: FontWeight.w600,
-                    color: colorScheme.onSurface,
-                  ),
-                  textAlign: TextAlign.center,
-                ),
-                const SizedBox(height: AppConstants.largeSpacing),
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text("My Quizzes"),
+        automaticallyImplyLeading: false,
+      ),
+      floatingActionButton: FloatingActionButton.extended(
+        onPressed: _isGenerating ? null : _showMaterialPicker,
+        icon: _isGenerating
+            ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2))
+            : const Icon(Icons.auto_awesome),
+        label: Text(_isGenerating ? "Generating..." : "Generate New"),
+        backgroundColor: theme.colorScheme.primary,
+      ),
+      body: quizzes.isEmpty
+          ? const EmptyStateWidget(
+        message: "No quizzes found.\nGenerate one from your materials!",
+        icon: Icons.quiz_outlined,
+      )
+          : RefreshIndicator(
+        onRefresh: () async {
+          final user = context.read<AuthService>().firebaseUser;
+          if (user != null) await dashboardVM.loadCurrentStudent(user.uid, forceRefresh: true);
+        },
+        child: ListView.builder(
+          padding: const EdgeInsets.all(AppConstants.screenPadding),
+          itemCount: quizzes.length,
+          itemBuilder: (context, index) {
+            final quiz = quizzes[index];
+            final attempt = attemptMap[quiz.id];
+            final isAttempted = attempt != null;
 
-                // Circular progress indicator
-                SizedBox(
-                  height: 200,
-                  width: 200,
-                  child: AnimatedBuilder(
-                    animation: _controller,
-                    builder: (context, child) {
-                      return Stack(
-                        alignment: Alignment.center,
-                        children: [
-                          SizedBox(
-                            height: 200,
-                            width: 200,
-                            child: CircularProgressIndicator(
-                              value: _animation.value,
-                              strokeWidth: 14, // Thicker
-                              backgroundColor: colorScheme.surfaceVariant, // Use theme color
-                              valueColor: AlwaysStoppedAnimation<Color>(scoreColor),
-                            ),
+            return Card(
+              margin: const EdgeInsets.only(bottom: AppConstants.mediumSpacing),
+              elevation: 2,
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppConstants.radius)),
+              child: Padding(
+                padding: const EdgeInsets.all(AppConstants.mediumSpacing),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Container(
+                          padding: const EdgeInsets.all(8),
+                          decoration: BoxDecoration(
+                            color: theme.colorScheme.primary.withOpacity(0.1),
+                            borderRadius: BorderRadius.circular(8),
                           ),
-                          Column(
-                            mainAxisAlignment: MainAxisAlignment.center,
+                          child: Icon(Icons.quiz, color: theme.colorScheme.primary),
+                        ),
+                        const SizedBox(width: 16),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Text(
-                                '$percentage%',
-                                style: textTheme.displayMedium?.copyWith(
-                                  fontWeight: FontWeight.bold,
-                                  color: scoreColor,
-                                ),
-                              ),
-                              Text(
-                                '${widget.score} / ${widget.total}',
-                                style: textTheme.headlineSmall?.copyWith(
-                                  color: colorScheme.onSurfaceVariant,
-                                ),
-                              ),
+                              Text(quiz.title, style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold)),
+                              const SizedBox(height: 4),
+                              Text("${quiz.questions.length} Qs • ${quiz.timeLimitMinutes} mins", style: theme.textTheme.bodySmall),
                             ],
                           ),
-                        ],
-                      );
-                    },
-                  ),
-                ),
-                const SizedBox(height: AppConstants.largeSpacing * 1.5),
-
-                // Feedback message
-                Column(
-                  children: [
-                    Icon(feedbackIcon, size: 48, color: scoreColor),
-                    const SizedBox(height: AppConstants.itemSpacing),
-                    Text(
-                      message,
-                      textAlign: TextAlign.center,
-                      style: textTheme.titleLarge?.copyWith(
-                        color: scoreColor, // Use text color based on score
-                        fontWeight: FontWeight.bold,
-                      ),
+                        ),
+                      ],
                     ),
+                    const SizedBox(height: 16),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        if (isAttempted)
+                          Chip(
+                            label: Text("Score: ${attempt!.score.toInt()}%", style: const TextStyle(color: Colors.white, fontSize: 12)),
+                            backgroundColor: _getScoreColor(attempt.score),
+                            padding: EdgeInsets.zero,
+                            materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                          )
+                        else
+                          Text("Not Attempted", style: theme.textTheme.bodySmall?.copyWith(color: Colors.grey)),
+
+                        SizedBox(
+                          height: 48,
+                          child: CustomButton(
+                            text: isAttempted ? "Retake" : "Start",
+                            onPressed: () {
+                              // Navigate and refresh on return
+                              context.router.push(QuizQuestionRoute(quizId: quiz.id)).then((_) async {
+                                final user = context.read<AuthService>().firebaseUser;
+                                if (user != null) await dashboardVM.loadCurrentStudent(user.uid, forceRefresh: true);
+                              });
+                            },
+                            isSecondary: isAttempted,
+                            fullWidth: false,
+                          ),
+                        ),
+                      ],
+                    )
                   ],
                 ),
-                const SizedBox(height: AppConstants.largeSpacing * 2),
-
-                // --- Replaced with CustomButton ---
-                CustomButton(
-                  text: 'Retry Quiz',
-                  leadingIcon: Icons.refresh,
-                  onPressed: () {
-                    // Use replace to restart the quiz
-                    context.router.replace(QuizQuestionRoute(quizId: widget.quizId));
-                  },
-                ),
-                const SizedBox(height: AppConstants.mediumSpacing),
-                CustomButton(
-                  text: 'Back to Quiz List',
-                  leadingIcon: Icons.list_alt_outlined,
-                  isSecondary: true, // Use outlined style
-                  onPressed: () {
-                    // Navigate to the dashboard quiz tab (index 2)
-                    context.router.replaceAll([DashboardRoute(initialIndex: 2)]);
-                  },
-                ),
-                const SizedBox(height: AppConstants.mediumSpacing),
-                CustomButton(
-                  text: 'Go to Dashboard',
-                  leadingIcon: Icons.home_outlined,
-                  isSecondary: true,
-                  onPressed: () {
-                    context.router.replaceAll([DashboardRoute()]); // Go to home tab
-                  },
-                ),
-                // ------------------------------------
-              ],
-            ),
-          ),
+              ),
+            );
+          },
         ),
       ),
     );
+  }
+
+  Color _getScoreColor(double score) {
+    if (score >= 80) return Colors.green;
+    if (score >= 60) return Colors.orange;
+    return Colors.red;
   }
 }

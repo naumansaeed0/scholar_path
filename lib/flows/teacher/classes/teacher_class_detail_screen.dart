@@ -7,10 +7,10 @@ import 'package:provider/provider.dart';
 import 'package:scholar_path/core/app_theme.dart';
 import 'package:scholar_path/core/routes/app_router.dart';
 import 'package:scholar_path/flows/admin/widgets/empty_state_widget.dart';
-import 'package:scholar_path/flows/admin/widgets/student_card.dart'; // Re-use Admin's StudentCard
+import 'package:scholar_path/flows/admin/widgets/student_card.dart';
 import 'package:scholar_path/flows/student/widgets/loading_indicator.dart';
 import 'package:scholar_path/flows/student/widgets/material_card.dart';
-import 'package:scholar_path/flows/teacher/widgets/quiz_card_teacher.dart'; // Use Teacher's QuizCard
+import 'package:scholar_path/flows/teacher/widgets/quiz_card_teacher.dart';
 import 'package:scholar_path/models/class_model.dart';
 import 'package:scholar_path/models/material_model.dart';
 import 'package:scholar_path/models/quiz_model.dart';
@@ -42,15 +42,17 @@ class _TeacherClassDetailScreenState extends State<TeacherClassDetailScreen>
     with SingleTickerProviderStateMixin {
   late TabController _tabController;
 
-  // State
+  // Data State
   ClassModel? _classModel;
   Semester? _semester;
   List<Student> _students = [];
   List<MaterialModel> _materials = [];
   List<QuizModel> _quizzes = [];
+
+  // UI State
   bool _loading = true;
   String? _error;
-  bool _isGeneratingQuiz = false; // Loading state for AI button
+  String? _generatingMaterialId; // Tracks which material is currently generating a quiz
 
   final DateFormat _dateFormatter = DateFormat('dd MMM yyyy');
 
@@ -77,23 +79,22 @@ class _TeacherClassDetailScreenState extends State<TeacherClassDetailScreen>
     });
 
     try {
-      // Get services
       final classService = context.read<ClassService>();
       final semesterService = context.read<SemesterService>();
       final studentService = context.read<StudentService>();
       final materialService = context.read<MaterialService>();
       final quizService = context.read<QuizService>();
 
-      // 1. Get Class (Sync, Cache-first)
+      // 1. Get Class
       final classModel = classService.getClass(widget.classId);
       if (classModel == null) throw Exception("Class not found.");
 
-      // 2. Get Semester (Sync, Cache-first)
+      // 2. Get Semester
       final semester = classModel.semesterId.isNotEmpty
           ? semesterService.getSemester(classModel.semesterId)
           : null;
 
-      // 3. Fetch lists in parallel
+      // 3. Fetch Students, Materials, Quizzes in parallel
       final studentFutures = classModel.studentIds
           .map((id) => studentService.getStudentByIdFuture(id))
           .toList();
@@ -115,7 +116,6 @@ class _TeacherClassDetailScreenState extends State<TeacherClassDetailScreen>
         });
       }
     } catch (e) {
-      debugPrint("Error loading class data: $e");
       if (mounted) {
         setState(() {
           _loading = false;
@@ -125,45 +125,55 @@ class _TeacherClassDetailScreenState extends State<TeacherClassDetailScreen>
     }
   }
 
+  // --- THIS IS THE GENERATE QUIZ LOGIC ---
   Future<void> _handleGenerateQuiz(MaterialModel material) async {
-    final authService = context.read<AuthService>();
-    final genQuizService = context.read<GenerateQuizService>();
-    final classService = context.read<ClassService>();
+    if (_generatingMaterialId != null) return; // Prevent concurrent generation
 
-    final user = authService.firebaseUser;
-    if (user == null) return;
-    if (_isGeneratingQuiz) return; // Prevent double taps
-
+    // Check for valid file URL
     if (material.fileUrl == null || material.fileUrl!.isEmpty) {
       _showFeedback("Error: Material link is missing.", isError: true);
       return;
     }
 
-    setState(() => _isGeneratingQuiz = true);
-    _showFeedback("Generating quiz... Please wait.", isError: false);
+    final user = context.read<AuthService>().firebaseUser;
+    if (user == null) return;
+
+    setState(() => _generatingMaterialId = material.id);
+    _showFeedback("Generating quiz from ${material.title}...", isError: false);
 
     try {
+      final genQuizService = context.read<GenerateQuizService>();
+      final classService = context.read<ClassService>();
+
+      // 1. Call AI Service (Creates Quiz in 'quizzes' collection)
       final newQuizId = await genQuizService.generateQuiz(
         materialId: material.id,
         uploaderId: user.uid,
       );
 
-      // 2. Update the class model in Firestore
+      // 2. Update Class (Link Quiz)
+      // We fetch the latest class object to ensure we don't overwrite recent changes
       if (_classModel != null) {
-        final updatedClass = _classModel!.copyWith(
-          quizIds: [..._classModel!.quizIds, newQuizId],
-        );
-        await classService.updateClass(updatedClass);
+        final currentClass = await classService.getClassByIdFuture(_classModel!.id);
+
+        if (currentClass != null) {
+          final updatedClass = currentClass.copyWith(
+            quizIds: [...currentClass.quizIds, newQuizId],
+          );
+          await classService.updateClass(updatedClass);
+        }
       }
 
-      _showFeedback("✅ AI Quiz generated and linked successfully!", isError: false);
-      // 3. Reload data and switch tabs
+      _showFeedback("✅ AI Quiz generated successfully!", isError: false);
+
+      // 3. Refresh Data & Switch Tab
       await _loadClassData();
-      _tabController.animateTo(2); // Switch to Quizzes Tab
+      if (mounted) _tabController.animateTo(2); // Go to Quizzes tab
+
     } catch (e) {
-      _showFeedback("❌ Generation failed: ${e.toString()}", isError: true);
+      _showFeedback("Generation failed: ${e.toString()}", isError: true);
     } finally {
-      if (mounted) setState(() => _isGeneratingQuiz = false);
+      if (mounted) setState(() => _generatingMaterialId = null);
     }
   }
 
@@ -173,7 +183,6 @@ class _TeacherClassDetailScreenState extends State<TeacherClassDetailScreen>
       SnackBar(
         content: Text(message),
         backgroundColor: isError ? Theme.of(context).colorScheme.error : AppColors.success,
-        behavior: SnackBarBehavior.floating,
       ),
     );
   }
@@ -185,10 +194,8 @@ class _TeacherClassDetailScreenState extends State<TeacherClassDetailScreen>
     return Scaffold(
       appBar: AppBar(
         title: Text(_classModel?.name ?? "Class Details"),
-        // Style from theme
         bottom: TabBar(
           controller: _tabController,
-          // Style from theme
           tabs: const [
             Tab(text: "Students", icon: Icon(Icons.people_outline)),
             Tab(text: "Materials", icon: Icon(Icons.menu_book_outlined)),
@@ -198,137 +205,49 @@ class _TeacherClassDetailScreenState extends State<TeacherClassDetailScreen>
         actions: [
           PopupMenuButton<String>(
             icon: const Icon(Icons.add),
-            tooltip: "Add Content",
             onSelected: (value) {
-              switch (value) {
-                case 'add_material':
-                // TODO: Add route
-                // context.router.push(AddMaterialRoute(classId: widget.classId));
-                  break;
-                case 'add_quiz':
-                // TODO: Add route
-                // context.router.push(AddQuizRoute(classId: widget.classId));
-                  break;
+              if (value == 'add_material') {
+                context.router.push(AddMaterialRoute(classId: widget.classId)).then((_) => _loadClassData());
+              } else if (value == 'add_quiz') {
+                context.router.push(AddQuizRoute(classId: widget.classId)).then((_) => _loadClassData());
               }
             },
             itemBuilder: (context) => [
-              PopupMenuItem(
-                value: 'add_material',
-                child: Row(
-                  children: [
-                    Icon(Icons.add_box_outlined, color: theme.colorScheme.primary),
-                    const SizedBox(width: 8),
-                    const Text('Add Material'),
-                  ],
-                ),
-              ),
-              PopupMenuItem(
-                value: 'add_quiz',
-                child: Row(
-                  children: [
-                    Icon(Icons.quiz_outlined, color: theme.colorScheme.primary),
-                    const SizedBox(width: 8),
-                    const Text('Create Quiz'),
-                  ],
-                ),
-              ),
+              PopupMenuItem(value: 'add_material', child: Row(children: [Icon(Icons.upload_file, color: theme.colorScheme.primary), SizedBox(width: 8), Text('Upload Material')])),
+              PopupMenuItem(value: 'add_quiz', child: Row(children: [Icon(Icons.quiz, color: theme.colorScheme.primary), SizedBox(width: 8), Text('Create Quiz')])),
             ],
           ),
         ],
       ),
-      drawer: const CommonDrawer(), // Refactored drawer
+      drawer: const CommonDrawer(),
       body: _loading
           ? const LoadingIndicator()
           : _error != null
           ? Center(child: Text(_error!))
           : _classModel == null
           ? const Center(child: Text("Class not found"))
-          : Column(
+          : TabBarView(
+        controller: _tabController,
         children: [
-          _buildClassInfoCard(theme),
-          Expanded(
-            child: TabBarView(
-              controller: _tabController,
-              children: [
-                _buildStudentsTab(theme),
-                _buildMaterialsTab(theme),
-                _buildQuizzesTab(theme),
-              ],
-            ),
-          ),
+          _buildStudentsTab(theme),
+          _buildMaterialsTab(theme),
+          _buildQuizzesTab(theme),
         ],
       ),
     );
   }
-
-  Widget _buildClassInfoCard(ThemeData theme) {
-    return Card(
-      margin: const EdgeInsets.all(AppConstants.screenPadding / 2),
-      child: Padding(
-        padding: const EdgeInsets.all(AppConstants.mediumSpacing),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              _classModel!.name,
-              style: theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold),
-            ),
-            const SizedBox(height: AppConstants.mediumSpacing),
-            if (_semester != null)
-              _buildInfoRow(Icons.school_outlined, "Semester: ${_semester!.name}", theme),
-            _buildInfoRow(Icons.people_outline, "${_students.length} students enrolled", theme),
-            _buildInfoRow(Icons.menu_book_outlined, "${_materials.length} materials", theme),
-            _buildInfoRow(Icons.quiz_outlined, "${_quizzes.length} quizzes", theme),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildInfoRow(IconData icon, String text, ThemeData theme) { /* (Same as in StudentClassListScreen) */
-    return Padding(
-      padding: const EdgeInsets.only(bottom: AppConstants.smallSpacing / 2),
-      child: Row(
-        children: [
-          Icon(icon, size: 16, color: theme.colorScheme.onSurfaceVariant),
-          const SizedBox(width: AppConstants.itemSpacing),
-          Expanded(
-            child: Text(
-              text,
-              style: theme.textTheme.bodyMedium?.copyWith(
-                color: theme.colorScheme.onSurfaceVariant,
-              ),
-              maxLines: 1, overflow: TextOverflow.ellipsis,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
 
   Widget _buildStudentsTab(ThemeData theme) {
     if (_students.isEmpty) {
-      return const EmptyStateWidget(
-        message: "No students enrolled in this class.",
-        icon: Icons.people_outline,
-      );
+      return const EmptyStateWidget(message: "No students enrolled.", icon: Icons.people_outline);
     }
     return ListView.builder(
       padding: const EdgeInsets.all(AppConstants.screenPadding / 2),
       itemCount: _students.length,
       itemBuilder: (context, index) {
-        final student = _students[index];
-        // Use the refactored admin widget
         return StudentCard(
-          student: student,
-          onTap: () {
-            // TODO: Navigate to student performance screen
-            ScaffoldMessenger.of(context).showSnackBar(
-              SnackBar(content: Text("Viewing performance for ${student.name}")),
-            );
-          },
-          // No delete button here
+          student: _students[index],
+          onTap: () => context.router.push(StudentPerformanceRoute(studentId: _students[index].id, classId: _classModel!.id)),
         );
       },
     );
@@ -336,30 +255,31 @@ class _TeacherClassDetailScreenState extends State<TeacherClassDetailScreen>
 
   Widget _buildMaterialsTab(ThemeData theme) {
     if (_materials.isEmpty) {
-      return const EmptyStateWidget(
-        message: "No materials uploaded for this class.",
-        icon: Icons.menu_book_outlined,
-      );
+      return const EmptyStateWidget(message: "No materials uploaded.", icon: Icons.menu_book_outlined);
     }
     return ListView.builder(
       padding: const EdgeInsets.all(AppConstants.screenPadding / 2),
       itemCount: _materials.length,
       itemBuilder: (context, index) {
         final material = _materials[index];
-        // Use the refactored student widget
+        final isGenerating = _generatingMaterialId == material.id;
+
         return MaterialCard(
           title: material.title,
           subtitle: "Uploaded: ${_dateFormatter.format(material.createdAt)}",
           type: material.fileUrl?.split('.').last.toUpperCase(),
           onTap: () => context.router.push(MaterialViewerRoute(file: material)),
-          // Custom trailing widget for AI generation
-          trailing: _isGeneratingQuiz
+
+          // --- AI GENERATE BUTTON ---
+          trailing: isGenerating
               ? const SizedBox(width: 24, height: 24, child: CircularProgressIndicator(strokeWidth: 2))
-              : TextButton.icon(
-            icon: const Icon(Icons.auto_awesome_outlined, size: 18),
-            label: const Text("AI Quiz"),
+              : IconButton(
+            icon: const Icon(Icons.auto_awesome_outlined),
+            color: theme.colorScheme.primary,
+            tooltip: "Generate Quiz (AI)",
             onPressed: () => _handleGenerateQuiz(material),
           ),
+          // -------------------------
         );
       },
     );
@@ -367,38 +287,26 @@ class _TeacherClassDetailScreenState extends State<TeacherClassDetailScreen>
 
   Widget _buildQuizzesTab(ThemeData theme) {
     if (_quizzes.isEmpty) {
-      return const EmptyStateWidget(
-        message: "No quizzes created for this class.",
-        icon: Icons.quiz_outlined,
-      );
+      return const EmptyStateWidget(message: "No quizzes created.", icon: Icons.quiz_outlined);
     }
     return ListView.builder(
       padding: const EdgeInsets.all(AppConstants.screenPadding / 2),
       itemCount: _quizzes.length,
       itemBuilder: (context, index) {
         final quiz = _quizzes[index];
-        // Use the refactored teacher widget
         return QuizCardTeacher(
           quiz: quiz,
-          onView: () {
-            // TODO: Navigate to quiz results/analytics
-            // context.router.push(TeacherQuizDetailRoute(quizId: quiz.id));
-          },
-          onEdit: () {
-            // TODO: Navigate to edit quiz
-          },
+          onView: () => context.router.push(TeacherQuizDetailRoute(quizId: quiz.id)),
+          onEdit: () => context.router.push(AddQuizRoute(quizId: quiz.id, classId: widget.classId)).then((_) => _loadClassData()),
           onDelete: () async {
-            // TODO: Add confirmation dialog
-            await context.read<QuizService>().deleteQuiz(quiz.id);
-            _loadClassData(); // Refresh list
+            final confirm = await showDialog<bool>(context: context, builder: (ctx) => AlertDialog(title: Text("Delete Quiz?"), actions: [TextButton(onPressed: ()=>Navigator.pop(ctx, false), child: Text("Cancel")), TextButton(onPressed: ()=>Navigator.pop(ctx, true), child: Text("Delete"))]));
+            if (confirm == true) {
+              await context.read<QuizService>().deleteQuiz(quiz.id);
+              _loadClassData(); // Refresh list
+            }
           },
         );
       },
     );
   }
 }
-
-// TODO:
-// 1. Add `getStudentByIdFuture(String id)` to `StudentService` (File 107).
-// 2. Add `AddMaterialRoute` and `AddQuizRoute` to your `app_router.dart`.
-// 3. Create the `AddMaterialScreen` and `AddQuizScreen` for teachers.

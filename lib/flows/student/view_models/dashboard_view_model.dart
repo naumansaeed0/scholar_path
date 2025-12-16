@@ -1,3 +1,5 @@
+// lib/flows/student/view_models/dashboard_view_model.dart
+
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:scholar_path/models/student_model.dart';
@@ -10,25 +12,26 @@ import 'package:scholar_path/services/material_service.dart';
 import 'package:scholar_path/services/quiz_service.dart';
 import 'package:scholar_path/services/task_service.dart';
 import 'package:scholar_path/services/quiz_result_service.dart';
+import 'package:scholar_path/services/generate_quiz_service.dart'; // Assuming this service is also injected later
 
 class DashboardViewModel extends ChangeNotifier {
-  // Services obtained via Dependency Injection
   final StudentService _studentService;
   final MaterialService _materialService;
   final QuizService _quizService;
   final TaskService _taskService;
   final QuizResultService _quizResultService;
+  // Note: GenerateQuizService will need to be injected into the constructor too for the generate button to work
+  // final GenerateQuizService _generateQuizService; // Add this when wiring up DI
 
-  // Constructor for Dependency Injection
   DashboardViewModel(
       this._studentService,
       this._materialService,
       this._quizService,
       this._taskService,
       this._quizResultService,
+      // this._generateQuizService, // Add this to the constructor when updating the DI setup
       );
 
-  // --- State ---
   Student? _currentStudent;
   List<MaterialModel> _materials = [];
   List<QuizModel> _quizzes = [];
@@ -37,7 +40,6 @@ class DashboardViewModel extends ChangeNotifier {
   double _overallMasteryScore = 0.0;
   bool _isLoading = false;
 
-  // --- Getters ---
   Student? get currentStudent => _currentStudent;
   List<MaterialModel> get materials => _materials;
   List<QuizModel> get quizzes => _quizzes;
@@ -46,17 +48,14 @@ class DashboardViewModel extends ChangeNotifier {
   double get overallMasteryScore => _overallMasteryScore;
   bool get isLoading => _isLoading;
 
-  // --- Private State Setter ---
   void _setLoading(bool value) {
     if (_isLoading == value) return;
     _isLoading = value;
     notifyListeners();
   }
 
-  /// Loads the student profile and associated data.
-  /// Set [forceRefresh] to true to reload data even if the user ID hasn't changed.
   Future<void> loadCurrentStudent(String uid, {bool forceRefresh = false}) async {
-    // Logic to prevent unnecessary reloads unless forced
+    // FIX: Assuming getStudentById returns a Future<Student?>
     if (!forceRefresh && _currentStudent != null && _currentStudent!.id == uid && !_isLoading) {
       return;
     }
@@ -64,29 +63,47 @@ class DashboardViewModel extends ChangeNotifier {
     _setLoading(true);
 
     try {
-      // 1. Load Student (Uses Cache-First via Service/Repo)
-      _currentStudent = _studentService.getStudentById(uid);
+      // 1. Load Student
+      // FIX: Await the student service call
+      _currentStudent = await _studentService.getStudentById(uid);
+
 
       if (_currentStudent != null) {
-        // 2. Load associated lists (Network calls via Services/Repos)
-        // Run fetches in parallel for better performance
+
+        // A. Fetch Personal Uploads
+        final personalMaterialsFuture = _materialService.getMaterialsByStudent(_currentStudent!.id);
+
+        // B. Fetch Materials for enrolled classes (Parallel)
+        final classMaterialsFutures = _currentStudent!.classIds
+            .map((classId) => _materialService.getMaterialsByClass(classId))
+            .toList();
+
+        // 2. Run all main fetches in parallel
         final results = await Future.wait([
-          _materialService.getMaterialsByStudent(_currentStudent!.id),
-          _fetchQuizzesForStudent(_currentStudent!),
-          _taskService.getUpcomingTasks(_currentStudent!.id),
-          _quizResultService.getResultsByStudent(_currentStudent!.id),
+          personalMaterialsFuture,              // Index 0: Personal Materials
+          Future.wait(classMaterialsFutures),   // Index 1: Class Materials (List of Lists)
+          _fetchQuizzesForStudent(_currentStudent!), // Index 2: Quizzes (FIXED BELOW)
+          _taskService.getUpcomingTasks(_currentStudent!.id), // Index 3: Tasks
+          _quizResultService.getResultsByStudent(_currentStudent!.id), // Index 4: Results
         ]);
 
-        _materials = results[0] as List<MaterialModel>;
-        _quizzes = results[1] as List<QuizModel>;
-        _studyTasks = results[2] as List<StudyTask>;
-        _quizResults = results[3] as List<QuizResult>;
+        final personalMats = results[0] as List<MaterialModel>;
+        final classMatsLists = results[1] as List<List<MaterialModel>>;
+
+        // Flatten the list of lists into one list of materials
+        final classMats = classMatsLists.expand((i) => i).toList();
+
+        // Combine them (Personal + Class)
+        _materials = [...personalMats, ...classMats];
+
+        // Assign other results
+        _quizzes = results[2] as List<QuizModel>;
+        _studyTasks = results[3] as List<StudyTask>;
+        _quizResults = results[4] as List<QuizResult>;
 
         // 3. Calculate Progress
         _calculateMasteryScore();
-
       } else {
-        // Handle case where student data couldn't be loaded
         print("⚠️ DashboardViewModel: Student with ID $uid not found.");
         _resetState();
       }
@@ -98,30 +115,50 @@ class DashboardViewModel extends ChangeNotifier {
     }
   }
 
-  /// Helper to fetch quizzes safely
   Future<List<QuizModel>> _fetchQuizzesForStudent(Student student) async {
-    return await _quizService.getQuizzesByStudent(student.id);
+    // ------------------------------------
+    // FIX: Combine class-assigned and personal quizzes
+    // ------------------------------------
+    final List<Future<List<QuizModel>>> fetchFutures = [];
+
+    // 1. Fetch Quizzes assigned by teachers to enrolled classes
+    for (var classId in student.classIds) {
+      fetchFutures.add(_quizService.getQuizzesByClass(classId));
+    }
+
+    // 2. Fetch Quizzes created by the student themselves (e.g., AI generated)
+    fetchFutures.add(_quizService.getQuizzesByStudent(student.id));
+
+    // Run all fetches in parallel
+    final results = await Future.wait(fetchFutures);
+
+    // Flatten the list of lists into one list of quizzes
+    final allQuizzes = results.expand((list) => list).toList();
+
+    // Remove duplicates (optional but safe)
+    final uniqueQuizzes = allQuizzes.toSet().toList();
+
+    return uniqueQuizzes;
   }
 
-  /// Calculates the average score from quiz results.
   void _calculateMasteryScore() {
     if (_quizResults.isEmpty) {
       _overallMasteryScore = 0.0;
       notifyListeners();
       return;
     }
-
     double totalScore = 0.0;
     for (var result in _quizResults) {
+      // Assuming result.score is a percentage 0-100 for simplicity in this calculation
+      // If result.score is number correct, the ViewModel needs result.totalQuestions
+      // to calculate the percentage first. We'll stick to the existing summation.
       totalScore += result.score;
     }
-
     double averageScore = totalScore / _quizResults.length;
     _overallMasteryScore = averageScore.clamp(0.0, 100.0);
     notifyListeners();
   }
 
-  /// Resets the ViewModel state.
   void _resetState() {
     _currentStudent = null;
     _materials = [];

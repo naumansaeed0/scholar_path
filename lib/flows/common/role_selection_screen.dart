@@ -74,15 +74,13 @@ class RoleSelectionScreen extends StatelessWidget {
     final colorScheme = theme.colorScheme;
 
     return Scaffold(
-      backgroundColor: colorScheme.background, // Use theme background
+      backgroundColor: colorScheme.surface, // Use theme background
       appBar: AppBar(
-        // Use AppBar theme defaults
-        title: const Text('Select Your Role'),
+        title: const Text('Select Your Role',style: TextStyle(color: AppColors.textPrimary),),
         centerTitle: true,
-        // Let the theme handle background, elevation, text styles
-        backgroundColor: Colors.transparent, // Make AppBar transparent
+        backgroundColor: Colors.transparent, // <-- Set to transparent
         elevation: 0,
-        foregroundColor: colorScheme.onBackground, // Ensure icons/text are visible
+        foregroundColor: colorScheme.onSurface, // <-- Set icon/text color
       ),
       body: SafeArea( // Ensure content is within safe area
         child: Center(

@@ -59,6 +59,8 @@ dependencies:
   flutter_svg: ^2.2.1
   cached_network_image: ^3.4.1
   equatable: ^2.0.5
+  syncfusion_flutter_pdf: ^31.1.19
+  google_generative_ai: ^0.4.7
 
 dev_dependencies:
   flutter_test:

@@ -2,6 +2,7 @@
 
 import 'package:auto_route/auto_route.dart';
 import 'package:flutter/material.dart';
+import 'package:scholar_path/flows/student/quizzes/student_quiz_list_screen.dart';
 import 'package:scholar_path/models/material_model.dart';
 
 // --- (All your screen imports) ---
@@ -22,7 +23,7 @@ import 'package:scholar_path/flows/student/classes/student_class_detail_screen.d
 import 'package:scholar_path/flows/student/materials/student_material_list_screen.dart';
 import 'package:scholar_path/flows/student/study_materials/material_viewer_screen.dart';
 import 'package:scholar_path/flows/student/study_materials/upload_material_screen.dart';
-import 'package:scholar_path/flows/student/quizzes/student_quiz_list_screen.dart';
+import 'package:scholar_path/flows/student/quizzes/student_quiz_list_screen.dart' hide StudentQuizListScreen;
 import 'package:scholar_path/flows/student/quizzes/quiz_question_screen.dart';
 import 'package:scholar_path/flows/student/quizzes/quiz_result_screen.dart';
 import 'package:scholar_path/flows/admin/dashboard/admin_dashboard_screen.dart';

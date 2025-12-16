@@ -1,63 +1,70 @@
-// lib/widgets/app_action_card.dart
+// lib/widgets/common/app_action_card.dart
 
 import 'package:flutter/material.dart';
 import 'package:scholar_path/core/app_theme.dart';
 
 class AppActionCard extends StatelessWidget {
   final String title;
+  final String? subtitle;
   final IconData icon;
   final VoidCallback onTap;
-  final Color? iconColor; // Optional color override
 
   const AppActionCard({
     super.key,
     required this.title,
+    this.subtitle,
     required this.icon,
     required this.onTap,
-    this.iconColor,
   });
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final cardTheme = theme.cardTheme;
-    final textTheme = theme.textTheme;
     final colorScheme = theme.colorScheme;
 
     return Card(
-      // Use theme properties
-      elevation: cardTheme.elevation ?? AppConstants.cardElevation,
-      shape: cardTheme.shape ??
-          RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(AppConstants.radiusLarge),
-          ),
+      elevation: 2,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppConstants.radius)),
       child: InkWell(
-        // Ensure InkWell matches card shape
-        borderRadius: BorderRadius.circular(AppConstants.radiusLarge),
+        borderRadius: BorderRadius.circular(AppConstants.radius),
         onTap: onTap,
         child: Padding(
-          padding: const EdgeInsets.all(AppConstants.cardPadding),
+          padding: const EdgeInsets.symmetric(vertical: AppConstants.mediumSpacing, horizontal: AppConstants.itemSpacing), // Reduced side padding slightly
           child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Icon(
-                icon,
-                size: 48,
-                // Use iconColor override or theme primary color
-                color: iconColor ?? colorScheme.primary,
-              ),
-              const SizedBox(height: AppConstants.itemSpacing / 2),
-              Text(
-                title,
-                textAlign: TextAlign.center,
-                // Use theme text style
-                style: textTheme.bodyLarge?.copyWith(
-                  fontWeight: FontWeight.bold, // Keep bold override
-                  color: colorScheme.onSurface,
+              // 1. Icon
+              Icon(icon, size: 28, color: colorScheme.primary),
+
+              // --- FIX: Use fixed space instead of Spacer ---
+              const SizedBox(height: AppConstants.smallSpacing * 1.5),
+
+              // 2. Title (Allow wrapping into 2 lines)
+              Flexible(
+                child: Text(
+                  title,
+                  textAlign: TextAlign.start,
+                  style: theme.textTheme.titleMedium?.copyWith(
+                    fontWeight: FontWeight.bold,
+                  ),
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
                 ),
-                maxLines: 2, // Prevent overflow
-                overflow: TextOverflow.ellipsis,
               ),
+
+              // 3. Subtitle
+              if (subtitle != null)
+                Flexible(
+                  child: Text(
+                    subtitle!,
+                    textAlign: TextAlign.start,
+                    style: theme.textTheme.bodySmall?.copyWith(color: colorScheme.onSurfaceVariant),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+
+              const SizedBox(height: 4), // Bottom padding
             ],
           ),
         ),
@@ -65,3 +72,5 @@ class AppActionCard extends StatelessWidget {
     );
   }
 }
+
+

@@ -112,7 +112,7 @@ class HomeScreen extends StatelessWidget {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          'AI Learning Tip',
+                          'Learning Tip',
                           style: textTheme.titleMedium
                               ?.copyWith(fontWeight: FontWeight.bold),
                         ),
