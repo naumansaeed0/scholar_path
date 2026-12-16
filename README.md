@@ -1,138 +1,78 @@
-# 🎓 Scholar Path  
+# 🎓 Scholar Path
 
-A multi-tiered, intelligent educational ecosystem built with Flutter. Designed to empower students, educators, and institutions through AI-driven insights, real-time collaboration, and a privacy-conscious data architecture.
+A Flutter-based learning management application developed as a university final-year project. Scholar Path brings student, teacher and administrator workflows into one platform, using Firebase for authentication and cloud data.
 
----
+![Flutter](https://img.shields.io/badge/Flutter-Dart-02569B?logo=flutter)
+![Firebase](https://img.shields.io/badge/Backend-Firebase-FFCA28?logo=firebase)
+![Platform](https://img.shields.io/badge/Platform-Mobile%20App-2E7D32)
 
-## ✨ Features  
+## Overview
 
-### 👤 Multi-Role System  
-- **Admin:** Manage classes, semesters, teachers, and students  
-- **Teacher:** Create quizzes, upload materials, track performance  
-- **Student:** Personalized dashboard, study planner, and learning resources  
+The application is organized around three user roles:
 
-### 🧠 AI-Powered Learning  
-- Automatic quiz generation using Google Generative AI (Gemini)  
-- Helps educators create structured assessments instantly  
+- **Students** — access learning content, assignments and learning activities.
+- **Teachers** — manage class materials and learning activities.
+- **Administrators** — manage academic structure and user access.
 
-### ☁️ Cloud & Sync  
-- Firebase Authentication & Firestore for real-time data  
-- Seamless synchronization across devices  
+The current implementation is primarily an LMS foundation. Personalization and AI-assisted learning are areas of the project, but should not be considered complete production capabilities.
 
-### 📂 Smart File Management  
-- Google Drive integration for secure material storage  
-- Local file picker support for uploads  
+## Main areas
 
-### 📊 Performance Analytics  
-- Interactive charts using FL Chart  
-- Track progress, scores, and trends visually  
+- Role-based application flows for students, teachers and administrators.
+- Firebase Authentication and Cloud Firestore integration.
+- Material and assignment workflows.
+- Flutter UI with reusable widgets and shared application services.
+- Local data support using Hive where implemented.
 
-### 🔄 Offline-First Experience  
-- Hive local database for caching  
-- Works even with limited connectivity  
+## Technology
 
-### 🎨 Modern UI/UX  
-- Clean, responsive Flutter interface  
-- Designed for productivity and clarity  
+| Area | Technology |
+|---|---|
+| App | Flutter, Dart |
+| State management | Provider |
+| Navigation | AutoRoute |
+| Authentication and database | Firebase Authentication, Cloud Firestore |
+| Local persistence | Hive |
+| Charts | FL Chart |
 
----
+## Project structure
 
-## 🏗️ Architecture  
-
-This project follows a **Service–Repository Pattern** with a modular structure:
-```
+```text
 lib/
-├── core/ # Themes, constants, routing (AutoRoute)
-├── flows/ # Feature-based UI modules (Admin, Teacher, Student, Auth)
-├── models/ # Data models + Hive adapters
-├── repositories/ # Data abstraction layer (Firebase & Hive)
-├── services/ # Business logic layer
-└── widgets/ # Reusable UI components
+├── core/          # Shared configuration, themes and routing
+├── flows/         # Role-based application features
+├── models/        # Data models and local adapters
+├── repositories/  # Data access abstractions
+├── services/      # Application services
+└── widgets/       # Reusable UI components
 ```
 
+## Run locally
 
+### Prerequisites
 
-### Why this architecture?  
+- Flutter SDK compatible with the project
+- A configured Firebase project
+- Android Studio or another supported Flutter development environment
 
-- **Separation of Concerns:** UI, logic, and data layers are independent  
-- **Scalability:** Easy to add new features  
-- **Maintainability:** Cleaner debugging and updates  
-- **Testability:** Logic can be tested independently  
+### Setup
 
----
-
-## 🛠️ Technology Stack  
-
-- **Framework:** Flutter (^3.5.3)  
-- **State Management:** Provider  
-- **Navigation:** AutoRoute (Type-safe routing)  
-- **Backend:** Firebase (Auth + Firestore)  
-- **Local Database:** Hive  
-- **AI Integration:** Google Generative AI (Gemini API)  
-- **Charts:** FL Chart  
-
----
-
-## 🧠 AI System Overview  
-
-- **Input:** Study material / prompts from teachers  
-- **Processing:** Gemini API generates MCQs  
-- **Storage:** Saved in Firebase Firestore  
-- **Output:** Instantly available to students  
-
----
-
-## 🚀 Getting Started  
-
-### Prerequisites  
-
-- Flutter SDK (^3.5.3)  
-- Firebase project setup  
-- Gemini API key  
-
----
-
-### Installation  
-
-#### 1. Clone the repository  
 ```bash
-git clone https://github.com/your-username/scholar_path.git
+git clone https://github.com/naumansaeed0/scholar_path.git
 cd scholar_path
+flutter pub get
 ```
 
+Configure the Firebase application for your own project before running. Do not commit private credentials or API keys.
+
+```bash
+flutter run
+```
+
+## Project context
+
+Scholar Path was developed as a university project. The repository represents the application work and its current implementation; integrations and planned intelligent-learning features may evolve as development continues.
 
 ---
 
-## 📝 Key Concepts Explained  
-
-### 🔐 Hybrid Data Strategy  
-- **Firebase:** Real-time data (users, quizzes, notifications)  
-- **Google Drive:** File storage (notes, videos, PDFs)  
-- **Hive:** Local caching for offline usage  
-
-### 📊 Performance Tracking  
-- Visual charts for student progress  
-- Helps identify weak areas  
-- Enables better decision-making for teachers  
-
-### 📱 Multi-Role Experience  
-- **Admin:** System control  
-- **Teacher:** Content + analytics  
-- **Student:** Learning + planning  
-
----
-
-## 🤝 Contributing   
-
-```
-Fork the repository
-Create a feature branch (git checkout -b feature/feature-name)
-Commit changes (git commit -m "Add feature")
-Push to GitHub (git push origin feature/feature-name)
-Open a Pull Request
-```
-
----
-
-## ❤️ Final Note
-Built to simplify education through technology, intelligence, and accessibility.
+Built with Flutter by Nauman Saeed.
